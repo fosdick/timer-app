@@ -41,6 +41,13 @@ import { DEFAULT_CLICK_ID, getAmbience, getClickSound } from "@/components/breat
 import { useBreathTheme, type BreathTheme, formatClock } from "@/components/breath/breath-theme";
 import { LotusVisual } from "@/components/breath/LotusVisual";
 import { useLayoutTier } from "@/components/breath/use-layout-tier";
+import { CandleVisual } from "@/components/meditation/CandleVisual";
+
+type Visual = "lotus" | "candle";
+const VISUALS: { id: Visual; label: string }[] = [
+  { id: "lotus", label: "Lotus" },
+  { id: "candle", label: "Candle" },
+];
 
 const SCREEN_H = Dimensions.get("window").height;
 const TICK_MS = 250;
@@ -55,7 +62,8 @@ const LOTUS_HALF_MS = VAGUS_PULSE_SEC * 1000;
  * - the setup sheet covers the center and slides away on Start;
  * - Start runs the count-in ("Begin in N", from User Preferences), then the start
  *   bell; the end bell sounds when time is up.
- * While sitting the center is the lotus, opening over 6 s and closing over 6 s.
+ * While sitting the center is the chosen visual: the lotus, opening over 6 s and
+ * closing over 6 s, or a candle flame to gaze at (trataka).
  */
 export default function MeditationScreen() {
   const t = useBreathTheme();
@@ -68,6 +76,7 @@ export default function MeditationScreen() {
   const [typeId, setTypeId] = useState<MeditationTypeId>(DEFAULT_MEDITATION_TYPE);
   const [totalSec, setTotalSec] = useState<number>(DEFAULT_MEDITATION_SEC);
   const [chime, setChime] = useState<ChimeMode>("off");
+  const [visual, setVisual] = useState<Visual>("lotus");
   const [showClock, setShowClock] = useState(true);
   const [showPicker, setShowPicker] = useState(false);
   const [running, setRunning] = useState(false);
@@ -177,6 +186,7 @@ export default function MeditationScreen() {
 
   // ── Layout ─────────────────────────────────────────────────────────────────
   const lotusSize = tier === "compact" ? 180 : tier === "expanded" ? 300 : 240;
+  const candleSize = tier === "compact" ? 220 : tier === "expanded" ? 360 : 290;
   const countSize = tier === "compact" ? 64 : tier === "expanded" ? 112 : 88;
   const timerSize = countIn !== null ? 40 : tier === "compact" ? 48 : tier === "expanded" ? 82 : 72;
   // The countdown is on by default. Turned off, it still shows while idle (it is
@@ -208,6 +218,8 @@ export default function MeditationScreen() {
             <Text style={styles.beginIn}>Begin in</Text>
             <Text style={[styles.count, { fontSize: countSize }]}>{countIn}</Text>
           </View>
+        ) : running && visual === "candle" ? (
+          <CandleVisual size={candleSize} />
         ) : running ? (
           <View style={{ width: lotusSize, height: lotusSize }}>
             <LotusVisual scale={lotus} tint={t.accentSoft} size={lotusSize} />
@@ -245,6 +257,7 @@ export default function MeditationScreen() {
                   label={presetLabel(sec)}
                   on={sec === totalSec}
                   onPress={() => setTotalSec(sec)}
+                  narrow
                   styles={styles}
                 />
               ))}
@@ -259,6 +272,20 @@ export default function MeditationScreen() {
                   label={c.label}
                   on={c.id === chime}
                   onPress={() => setChime(c.id)}
+                  styles={styles}
+                />
+              ))}
+            </View>
+
+            <Text style={styles.section}>VISUAL</Text>
+            <View style={styles.row}>
+              {VISUALS.map((v) => (
+                <Chip
+                  key={v.id}
+                  testID={`meditation-visual-${v.id}`}
+                  label={v.label}
+                  on={v.id === visual}
+                  onPress={() => setVisual(v.id)}
                   styles={styles}
                 />
               ))}
@@ -320,6 +347,7 @@ function Chip({
   label,
   on,
   disabled = false,
+  narrow = false,
   onPress,
   testID,
   styles,
@@ -327,6 +355,8 @@ function Chip({
   label: string;
   on: boolean;
   disabled?: boolean;
+  /** Five to a row instead of three (the length presets). */
+  narrow?: boolean;
   onPress: () => void;
   testID: string;
   styles: ReturnType<typeof makeStyles>;
@@ -339,7 +369,7 @@ function Chip({
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected: on, disabled }}
-      style={[styles.chip, on && styles.chipOn, disabled && styles.chipOff]}
+      style={[styles.chip, narrow && styles.chipNarrow, on && styles.chipOn, disabled && styles.chipOff]}
     >
       <Text
         style={[styles.chipText, on && styles.chipTextOn]}
@@ -375,8 +405,11 @@ const makeStyles = (t: BreathTheme) =>
     count: { color: t.accentSoft, fontWeight: "200", fontVariant: ["tabular-nums"] },
 
     sheet: { ...StyleSheet.absoluteFillObject, backgroundColor: t.bg },
-    sheetContent: { flexGrow: 1, justifyContent: "center", gap: t.space.sm, paddingVertical: t.space.md },
-    section: { color: t.label, fontSize: 11, letterSpacing: 1.5, marginTop: t.space.sm },
+    // Sized to fit above Start on a regular iPhone without scrolling — the VISUAL
+    // row made the first version overflow, and a hidden row is one nobody finds.
+    // Compact screens still scroll.
+    sheetContent: { flexGrow: 1, justifyContent: "center", gap: t.space.xs, paddingVertical: t.space.xs },
+    section: { color: t.label, fontSize: 11, letterSpacing: 1.5, marginTop: t.space.xs },
     row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: {
       flexBasis: "30%",
@@ -386,9 +419,10 @@ const makeStyles = (t: BreathTheme) =>
       borderWidth: 1,
       borderColor: t.line,
       borderRadius: t.radius,
-      paddingVertical: t.space.xs + 3,
+      paddingVertical: t.space.xs + 1,
       paddingHorizontal: 6,
     },
+    chipNarrow: { flexBasis: "18%", paddingHorizontal: 2 },
     chipOn: { borderColor: t.label },
     chipOff: { opacity: 0.35 },
     chipText: { color: t.muted, fontSize: 14, textAlign: "center" },
