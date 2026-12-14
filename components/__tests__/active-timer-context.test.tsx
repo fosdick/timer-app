@@ -26,40 +26,40 @@ const Readout = () => {
   return <Text>{isAnyTimerRunning ? "RUNNING" : "IDLE"}</Text>;
 };
 
-const Tree = ({ breath, hitt }: { breath: boolean; hitt: boolean }) => (
+const Tree = ({ breath, meditation }: { breath: boolean; meditation: boolean }) => (
   <ActiveTimerProvider>
     <Reporter k="breath" running={breath} />
-    <Reporter k="hitt" running={hitt} />
+    <Reporter k="meditation" running={meditation} />
     <Readout />
   </ActiveTimerProvider>
 );
 
 describe("ActiveTimerContext", () => {
   it("is idle when nothing reports running", () => {
-    render(<Tree breath={false} hitt={false} />);
+    render(<Tree breath={false} meditation={false} />);
     expect(screen.getByText("IDLE")).toBeOnTheScreen();
   });
 
   it("is running when any one screen reports running", () => {
-    const { rerender } = render(<Tree breath={false} hitt={false} />);
-    rerender(<Tree breath={true} hitt={false} />);
+    const { rerender } = render(<Tree breath={false} meditation={false} />);
+    rerender(<Tree breath={true} meditation={false} />);
     expect(screen.getByText("RUNNING")).toBeOnTheScreen();
   });
 
   it("an idle screen does not clobber a running screen's flag", () => {
-    const { rerender } = render(<Tree breath={true} hitt={false} />);
+    const { rerender } = render(<Tree breath={true} meditation={false} />);
     expect(screen.getByText("RUNNING")).toBeOnTheScreen();
-    // hitt re-reports idle (as a mounted-but-stopped tab would) — still running.
-    rerender(<Tree breath={true} hitt={false} />);
+    // meditation re-reports idle (as a mounted-but-stopped tab would) — still running.
+    rerender(<Tree breath={true} meditation={false} />);
     expect(screen.getByText("RUNNING")).toBeOnTheScreen();
   });
 
   it("returns to idle only once all screens have stopped", () => {
-    const { rerender } = render(<Tree breath={true} hitt={true} />);
+    const { rerender } = render(<Tree breath={true} meditation={true} />);
     expect(screen.getByText("RUNNING")).toBeOnTheScreen();
-    rerender(<Tree breath={false} hitt={true} />);
+    rerender(<Tree breath={false} meditation={true} />);
     expect(screen.getByText("RUNNING")).toBeOnTheScreen();
-    rerender(<Tree breath={false} hitt={false} />);
+    rerender(<Tree breath={false} meditation={false} />);
     expect(screen.getByText("IDLE")).toBeOnTheScreen();
   });
 });
