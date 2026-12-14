@@ -53,7 +53,7 @@ export const MEDITATION_TYPES: MeditationType[] = [
   {
     id: "vagus",
     label: "Vagus",
-    blurb: "A click every 6 seconds over the ocean.",
+    blurb: "Inhale on one click, exhale on the next — 6 seconds each, over the ocean.",
     ambienceId: "ocean",
     pulseSec: VAGUS_PULSE_SEC,
     available: true,

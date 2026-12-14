@@ -9,6 +9,7 @@ account, new context window — can pick up cold. The repo's `CLAUDE.md` points 
 | File | What it holds |
 |---|---|
 | [working-style.md](working-style.md) | How Jarvis works with Claude — brainstorm vs build modes, full-scope preference. **Read first.** |
+| [product-direction.md](product-direction.md) | Where the app is heading: a tool for Jarvis's own practice (~30 s holds, breath work, tea/coffee/cacao) rather than a generic yoga timer. The Vagus preset and its research. |
 | [design-pranayama.md](design-pranayama.md) | The locked design philosophy: grid model, aperiodic grid, practitioner principles, patterns library vision. The "why" behind the breath timer. |
 | [breath-timer.md](breath-timer.md) | The breath-timer feature itself: architecture, iteration history, current state, what's open before release. |
 | [release-and-builds.md](release-and-builds.md) | iOS release playbook + local build/signing setup (Apple ID facts, gotchas) + the never-eas-for-testing rule. |
