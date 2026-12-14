@@ -10,7 +10,7 @@
  * expo-router (not by props), so context — not prop drilling — is the only
  * way to share this across the router boundary.
  *
- * State is keyed by screen ("breath" | "yoga" | "hitt") rather than a single
+ * State is keyed by screen ("breath" | "yoga" | "meditation") rather than a single
  * boolean: all three screens stay mounted at once, so a keyed record keeps an
  * idle screen from clobbering the running one's flag. isAnyTimerRunning is the
  * derived OR.
@@ -24,7 +24,7 @@ import React, {
   useState,
 } from "react";
 
-export type TimerKey = "breath" | "yoga" | "hitt";
+export type TimerKey = "breath" | "yoga" | "meditation";
 
 type ActiveTimerContextType = {
   isAnyTimerRunning: boolean;

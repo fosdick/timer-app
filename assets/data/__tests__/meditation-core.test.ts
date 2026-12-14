@@ -1,99 +1,102 @@
-import {
-  cueMarks,
-  meditationView,
-  DEFAULT_MEDITATION,
-  type MeditationConfig,
-} from "../meditation-core";
+import { chimeMarks, meditationView, type MeditationConfig } from "../meditation-core";
+import { MEDITATION_TYPES, meditationType, VAGUS_PULSE_SEC } from "../meditation-types";
 
-const C: MeditationConfig = { totalSec: 600, settleSec: 10, intervals: 3, closingSec: 15 };
-
-/** Walk a session second by second and collect every cue that fired. */
-const run = (c: MeditationConfig, step = 1) => {
+/** Walk a session in fixed steps and collect every cue that fired. */
+const run = (c: MeditationConfig, step = 0.25) => {
   const fired: { at: number; cue: string }[] = [];
   let prev = 0;
-  for (let t = step; t <= c.totalSec + step; t += step) {
+  for (let i = 1; i * step <= c.totalSec + step; i++) {
+    const t = i * step;
     const v = meditationView(t, prev, c);
-    if (v.cue) fired.push({ at: Math.round(t * 100) / 100, cue: v.cue });
+    if (v.cue) fired.push({ at: t, cue: v.cue });
     prev = t;
   }
   return fired;
 };
 
-describe("session shape", () => {
-  it("settles in silence, then opens with a bell", () => {
-    expect(meditationView(5, 4, C).phase).toBe("settling");
-    expect(meditationView(5, 4, C).cue).toBeNull();
-    expect(meditationView(10, 9, C).cue).toBe("open");
+describe("chime marks", () => {
+  it("off sounds nothing", () => {
+    expect(chimeMarks(600, "off")).toEqual([]);
+    expect(run({ totalSec: 600, chime: "off" })).toEqual([]);
   });
 
-  it("moves settling -> sitting -> closing -> finished", () => {
-    expect(meditationView(3, 2, C).phase).toBe("settling");
-    expect(meditationView(300, 299, C).phase).toBe("sitting");
-    expect(meditationView(590, 589, C).phase).toBe("closing");
-    expect(meditationView(600, 599, C).phase).toBe("finished");
+  it("half sounds once, at the midpoint", () => {
+    expect(run({ totalSec: 600, chime: "half" })).toEqual([{ at: 300, cue: "chime" }]);
   });
 
-  it("reports the session as finished exactly at the total, not after", () => {
-    expect(meditationView(599, 598, C).finished).toBe(false);
-    expect(meditationView(600, 599, C).finished).toBe(true);
+  it("quarters sound at 1/4, 1/2 and 3/4", () => {
+    expect(run({ totalSec: 600, chime: "quarters" }).map((f) => f.at)).toEqual([150, 300, 450]);
   });
 
-  it("clamps past the end rather than running negative", () => {
-    const v = meditationView(9999, 600, C);
-    expect(v.elapsed).toBe(600);
-    expect(v.totalRemaining).toBe(0);
+  it("a slow tick still fires a mark it jumped over, once", () => {
+    const c: MeditationConfig = { totalSec: 600, chime: "half" };
+    expect(meditationView(302, 297, c).cue).toBe("chime");
+    expect(meditationView(303, 302, c).cue).toBeNull();
   });
 });
 
-describe("cues", () => {
-  it("fires open, the interval chimes, and close — once each", () => {
-    const fired = run(C);
-    expect(fired.map((f) => f.cue)).toEqual(["open", "interval", "interval", "interval", "close"]);
+describe("metronome pulse", () => {
+  const vagus: MeditationConfig = { totalSec: 300, chime: "off", pulseSec: 6 };
+
+  it("clicks every 6 seconds and never on the start or the finish", () => {
+    const at = run(vagus).map((f) => f.at);
+    expect(at[0]).toBe(6);
+    expect(at.every((t) => t % 6 === 0)).toBe(true);
+    expect(at).not.toContain(0);
+    expect(at).not.toContain(300); // the end bell owns the finishing tick
+    expect(at.length).toBe(300 / 6 - 1);
   });
 
-  it("spaces the interval chimes evenly inside the sit", () => {
-    // sit is 10..585, so thirds land at 153.75 / 297.5 / 441.25
-    const marks = cueMarks(C).filter((m) => m.cue === "interval").map((m) => m.at);
-    const gaps = marks.slice(1).map((m, i) => Math.round((m - marks[i]) * 100) / 100);
-    expect(new Set(gaps).size).toBe(1);
+  it("a chime on a pulse mark replaces that click — one sound per tick", () => {
+    const fired = run({ ...vagus, chime: "half" });
+    expect(fired.find((f) => f.at === 150)).toEqual({ at: 150, cue: "chime" });
+    expect(fired.filter((f) => f.at === 150)).toHaveLength(1);
   });
 
-  it("never lands an interval chime on the opening or closing bell", () => {
-    // This is the overlap rule: two sounds on one tick is the bug that shipped in
-    // the breath timer, and the reason interval marks are interior only.
-    const all = cueMarks(C);
-    const open = all.find((m) => m.cue === "open")!.at;
-    const close = all.find((m) => m.cue === "close")!.at;
-    const clash = all.filter((m) => m.cue === "interval" && (m.at === open || m.at === close));
-    expect(clash).toEqual([]);
-  });
-
-  it("sounds nothing twice on one tick, even at 5s resolution", () => {
-    // A coarse tick can swallow two marks; the later one wins rather than both.
-    const fired = run(C, 5);
-    expect(fired.map((f) => f.cue)).toEqual(["open", "interval", "interval", "interval", "close"]);
-  });
-
-  it("fires no cue at all when intervals are off", () => {
-    const fired = run({ ...C, intervals: 0 });
-    expect(fired.map((f) => f.cue)).toEqual(["open", "close"]);
+  it("no pulse configured means no clicks", () => {
+    expect(run({ totalSec: 60, chime: "off", pulseSec: 0 })).toEqual([]);
   });
 });
 
-describe("degenerate configs do not throw or divide by zero", () => {
-  it("survives a session shorter than its own settling + closing", () => {
-    const tiny: MeditationConfig = { totalSec: 10, settleSec: 10, intervals: 3, closingSec: 15 };
-    const v = meditationView(5, 4, tiny);
-    expect(Number.isFinite(v.progress)).toBe(true);
-    expect(v.progress).toBeGreaterThanOrEqual(0);
-    expect(v.progress).toBeLessThanOrEqual(1);
+describe("finishing", () => {
+  const c: MeditationConfig = { totalSec: 600, chime: "quarters", pulseSec: 6 };
+
+  it("finishes exactly at the total, not before", () => {
+    expect(meditationView(599.9, 599.6, c).finished).toBe(false);
+    expect(meditationView(600, 599.9, c).finished).toBe(true);
   });
 
-  it("keeps progress inside 0..1 across a whole default session", () => {
-    for (let t = 0; t <= DEFAULT_MEDITATION.totalSec; t += 7) {
-      const p = meditationView(t, t - 7, DEFAULT_MEDITATION).progress;
-      expect(p).toBeGreaterThanOrEqual(0);
-      expect(p).toBeLessThanOrEqual(1);
-    }
+  it("the finishing tick carries no cue of its own", () => {
+    expect(meditationView(600, 599.5, c).cue).toBeNull();
+    expect(meditationView(650, 599.5, c).cue).toBeNull();
+  });
+
+  it("clamps elapsed and counts the remaining time down", () => {
+    expect(meditationView(-3, 0, c).elapsed).toBe(0);
+    expect(meditationView(120, 119, c).totalRemaining).toBe(480);
+    expect(meditationView(9999, 599, c).totalRemaining).toBe(0);
+  });
+});
+
+describe("types", () => {
+  it("keeps the order Silent, Om Namah Shivaya, Ocean, Vagus", () => {
+    expect(MEDITATION_TYPES.map((t) => t.id)).toEqual(["silent", "om-namah-shivaya", "ocean", "vagus"]);
+  });
+
+  it("Vagus is a 6-second metronome over the ocean bed", () => {
+    const v = meditationType("vagus");
+    expect(v.pulseSec).toBe(VAGUS_PULSE_SEC);
+    expect(VAGUS_PULSE_SEC).toBe(6);
+    expect(v.ambienceId).toBe("ocean");
+  });
+
+  it("Ocean is the ocean bed with no clicks", () => {
+    const o = meditationType("ocean");
+    expect(o.ambienceId).toBe("ocean");
+    expect(o.pulseSec).toBeUndefined();
+  });
+
+  it("the chant stays listed but unavailable until its recording exists", () => {
+    expect(meditationType("om-namah-shivaya").available).toBe(false);
   });
 });

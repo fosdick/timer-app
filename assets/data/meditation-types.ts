@@ -1,46 +1,62 @@
 /**
- * Meditation types.
+ * Meditation types — HOW you sit, not how long.
  *
- * A type is HOW you sit, not how long. Silent is bells and nothing else; a
- * chanted type plays a recording you meditate to.
+ * - Silent: the bells and nothing else.
+ * - Om Namah Shivaya: a chanted recording you sit with. Modelled as AUDIO, not a
+ *   counter — "the mala is the app" — and disabled until the recording exists.
+ * - Ocean: the Pranayama tab's ocean bed under the sit.
+ * - Vagus: a metronome click every 6 s over the ocean bed — Jarvis's own
+ *   Pranayama setup (Metronome at 6 s + Ocean, 5–10 min), which is what reaches
+ *   the vagus nerve. A slow even breath, six seconds in and six out.
  *
- * Chanted is deliberately modelled as AUDIO, not as a counter. Counting japa is
- * what a mala is for — someone with beads in their hand does not need an app to
- * tally 108. What an app can offer is the chant itself, so the user listens
- * rather than counts.
- *
- * Only Silent ships in the first pass. The shape is here so a recording drops in
- * without reworking the screen: add the entry, add the asset, done.
+ * Ambience ids refer to the Pranayama catalog (components/breath/breath-sounds),
+ * so both tabs play the very same bed.
  */
-export type MeditationTypeId = "silent" | "om-namah-shivaya";
+export type MeditationTypeId = "silent" | "om-namah-shivaya" | "ocean" | "vagus";
 
 export interface MeditationType {
   id: MeditationTypeId;
   label: string;
   /** One line, shown under the picker. */
   blurb: string;
-  /**
-   * Bundled audio for a chanted type. When present the recording IS the session,
-   * so its length sets the duration and the duration picker steps aside.
-   */
-  track?: { module: number; approxSec: number };
+  /** Ambience id from the Pranayama catalog; omitted = silence. */
+  ambienceId?: string;
+  /** Metronome click interval in seconds; omitted = no clicks. */
+  pulseSec?: number;
   available: boolean;
 }
+
+/** The Vagus pace — also the lotus's open and close time. */
+export const VAGUS_PULSE_SEC = 6;
 
 export const MEDITATION_TYPES: MeditationType[] = [
   {
     id: "silent",
     label: "Silent",
-    blurb: "Bells mark the time. Nothing else.",
+    blurb: "Bells mark the start and the end. Nothing else.",
     available: true,
   },
   {
     id: "om-namah-shivaya",
     label: "Om Namah Shivaya",
     blurb: "Sit with the chant — 108 repetitions.",
-    // No `track` yet: the recording is Jarvis's own voice, still to be made in
-    // ../sound-lab. Listed but not selectable, so the shape stays visible.
+    // No recording yet (Jarvis's own voice, to be made in ../sound-lab).
     available: false,
+  },
+  {
+    id: "ocean",
+    label: "Ocean",
+    blurb: "Sit with the sound of the ocean.",
+    ambienceId: "ocean",
+    available: true,
+  },
+  {
+    id: "vagus",
+    label: "Vagus",
+    blurb: "A click every 6 seconds over the ocean.",
+    ambienceId: "ocean",
+    pulseSec: VAGUS_PULSE_SEC,
+    available: true,
   },
 ];
 
@@ -51,5 +67,7 @@ export const meditationType = (id: MeditationTypeId): MeditationType =>
 
 /** Session lengths offered as presets, in seconds. */
 export const MEDITATION_PRESETS = [300, 600, 900, 1200, 1800] as const;
+
+export const DEFAULT_MEDITATION_SEC = 600;
 
 export const presetLabel = (sec: number): string => `${Math.round(sec / 60)} min`;

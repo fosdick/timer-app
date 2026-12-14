@@ -1,245 +1,382 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Dimensions, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Animated,
+  Dimensions,
+  Easing,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useFocusEffect } from "expo-router";
+import { Audio } from "expo-av";
+import { LinearGradient } from "expo-linear-gradient";
+import { TimerPickerModal } from "react-native-timer-picker";
 
 import {
-  DEFAULT_MEDITATION,
+  CHIME_MODES,
   meditationView,
+  type ChimeMode,
   type MeditationConfig,
   type MeditationView,
 } from "@/assets/data/meditation-core";
 import {
+  DEFAULT_MEDITATION_SEC,
   DEFAULT_MEDITATION_TYPE,
   MEDITATION_PRESETS,
   MEDITATION_TYPES,
+  VAGUS_PULSE_SEC,
   meditationType,
   presetLabel,
   type MeditationTypeId,
 } from "@/assets/data/meditation-types";
 import { fixedColors } from "@/assets/theme/accent";
+import { useAmbience } from "@/assets/utils/use-ambience";
+import { getTimeParts } from "@/assets/utils/format-time";
+import { playEndChime, playStart } from "@/assets/utils/sounds";
+import { useReportActiveTimer } from "@/components/active-timer-context";
+import { useAppStyles, useUserPreferences, useYogaTheme } from "@/components/user-preferences-context";
+import { DEFAULT_CLICK_ID, getAmbience, getClickSound } from "@/components/breath/breath-sounds";
 import { useBreathTheme, type BreathTheme, formatClock } from "@/components/breath/breath-theme";
 import { LotusVisual } from "@/components/breath/LotusVisual";
 import { useLayoutTier } from "@/components/breath/use-layout-tier";
 
 const SCREEN_H = Dimensions.get("window").height;
-const BLOOM_CLOSED = 0.55;
-const BLOOM_OPEN = 1;
 const TICK_MS = 250;
+const LOTUS_CLOSED = 0.55;
+const LOTUS_OPEN = 1;
+/** The lotus opens over 6 s and closes over 6 s — the Vagus pace. */
+const LOTUS_HALF_MS = VAGUS_PULSE_SEC * 1000;
 
 /**
- * The meditation tab. Replaces HIIT.
- *
- * Borrows the Pranayama frame on purpose: the controls sit over the stage while
- * idle and slide away on Start, which is the ready-set-go the countdown already
- * gives that tab. Same gesture, same muscle memory.
- *
- * What it deliberately does NOT borrow is the count. A sit is meant to be done
- * with the screen ignored, so the clock is opt-in and off by default — watching
- * a timer is the opposite of sitting. The lotus and the bells carry the session.
+ * The meditation tab, framed like Pranayama:
+ * - the countdown sits at the top and opens the session-length wheel on tap;
+ * - the setup sheet covers the center and slides away on Start;
+ * - Start runs the count-in ("Begin in N", from User Preferences), then the start
+ *   bell; the end bell sounds when time is up.
+ * While sitting the center is the lotus, opening over 6 s and closing over 6 s.
  */
 export default function MeditationScreen() {
   const t = useBreathTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const tier = useLayoutTier();
+  const { typography } = useYogaTheme();
+  const { screen: screenStyles, picker: pickerStyles } = useAppStyles();
+  const { prefs } = useUserPreferences();
 
   const [typeId, setTypeId] = useState<MeditationTypeId>(DEFAULT_MEDITATION_TYPE);
-  const [totalSec, setTotalSec] = useState<number>(DEFAULT_MEDITATION.totalSec);
-  const [showClock, setShowClock] = useState(false);
+  const [totalSec, setTotalSec] = useState<number>(DEFAULT_MEDITATION_SEC);
+  const [chime, setChime] = useState<ChimeMode>("off");
+  const [showClock, setShowClock] = useState(true);
+  const [showPicker, setShowPicker] = useState(false);
   const [running, setRunning] = useState(false);
-  const [view, setView] = useState<MeditationView>(() =>
-    meditationView(0, 0, { ...DEFAULT_MEDITATION, totalSec: DEFAULT_MEDITATION.totalSec }),
-  );
-
-  const config: MeditationConfig = useMemo(
-    () => ({ ...DEFAULT_MEDITATION, totalSec }),
-    [totalSec],
-  );
-
-  const startedAt = useRef<number | null>(null);
-  const prevElapsed = useRef(0);
-  const slide = useRef(new Animated.Value(0)).current;
-  // The lotus opens across the whole sit rather than with a breath: one slow
-  // bloom from settling to the closing bell. Nothing to follow, nothing to pace
-  // yourself against — it just marks that time is passing.
-  const bloom = useRef(new Animated.Value(BLOOM_CLOSED)).current;
-
-  const stop = useCallback(() => {
-    setRunning(false);
-    bloom.setValue(BLOOM_CLOSED);
-    startedAt.current = null;
-    prevElapsed.current = 0;
-    setView(meditationView(0, 0, config));
-  }, [config, bloom]);
-
-  // Controls slide out of the way while a session runs, and back on stop.
-  useEffect(() => {
-    Animated.timing(slide, {
-      toValue: running ? SCREEN_H : 0,
-      duration: 420,
-      useNativeDriver: true,
-    }).start();
-  }, [running, slide]);
-
-  useEffect(() => {
-    if (!running) return;
-    startedAt.current = Date.now();
-    prevElapsed.current = 0;
-    const id = setInterval(() => {
-      if (startedAt.current === null) return;
-      const elapsed = (Date.now() - startedAt.current) / 1000;
-      const v = meditationView(elapsed, prevElapsed.current, config);
-      prevElapsed.current = elapsed;
-      setView(v);
-      Animated.timing(bloom, {
-        toValue: BLOOM_CLOSED + (BLOOM_OPEN - BLOOM_CLOSED) * v.progress,
-        duration: TICK_MS,
-        useNativeDriver: true,
-      }).start();
-      // TODO(round two): v.cue -> play the bell. Deliberately silent for now
-      // rather than reusing a breath click that is the wrong sound for a sit.
-      if (v.finished) stop();
-    }, TICK_MS);
-    return () => clearInterval(id);
-  }, [running, config, stop, bloom]);
+  const [countIn, setCountIn] = useState<number | null>(null);
 
   const type = meditationType(typeId);
-  // `running` is tested FIRST. A stopped session sits at elapsed 0, which is
-  // inside the settling window, so checking the phase first made an idle screen
-  // announce "Settle" before anything had started.
-  const phaseLabel = !running
-    ? "Be still"
-    : view.phase === "settling"
-      ? "Settle"
-      : view.phase === "closing"
-        ? "Closing"
-        : "Sitting";
+  const config: MeditationConfig = useMemo(
+    () => ({ totalSec, chime, pulseSec: type.pulseSec }),
+    [totalSec, chime, type.pulseSec],
+  );
+  const [view, setView] = useState<MeditationView>(() => meditationView(0, 0, config));
+  const active = running || countIn !== null;
 
-  const lotusSize = tier === "compact" ? 150 : tier === "expanded" ? 236 : 190;
+  // Idle shows the chosen length; a new length resets the display.
+  useEffect(() => {
+    if (!active) setView(meditationView(0, 0, config));
+  }, [config, active]);
+
+  useAmbience(type.ambienceId ? getAmbience(type.ambienceId).asset : null, running);
+  useReportActiveTimer("meditation", active);
+
+  // ── Count-in ───────────────────────────────────────────────────────────────
+  const countInRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopCountIn = useCallback(() => {
+    if (countInRef.current) clearInterval(countInRef.current);
+    countInRef.current = null;
+    setCountIn(null);
+  }, []);
+
+  const begin = useCallback(() => {
+    playStart();
+    setRunning(true);
+  }, []);
+
+  const onPressStart = () => {
+    if (!prefs.countInEnabled) return begin();
+    let remaining = prefs.countInSec;
+    setCountIn(remaining);
+    countInRef.current = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        stopCountIn();
+        begin();
+      } else {
+        setCountIn(remaining);
+      }
+    }, 1000);
+  };
+
+  const stop = useCallback(() => {
+    stopCountIn();
+    setRunning(false);
+  }, [stopCountIn]);
+
+  // Leaving the tab (e.g. a confirmed tab switch) ends the sit, as on Pranayama.
+  useFocusEffect(useCallback(() => () => stop(), [stop]));
+
+  // ── The sit ────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!running) return;
+    const startedAt = Date.now();
+    let prev = 0;
+    const id = setInterval(() => {
+      const elapsed = (Date.now() - startedAt) / 1000;
+      const v = meditationView(elapsed, prev, config);
+      prev = elapsed;
+      setView(v);
+      if (v.cue === "chime") getClickSound("sticks").play();
+      else if (v.cue === "pulse") getClickSound(DEFAULT_CLICK_ID).play();
+      if (v.finished) {
+        playEndChime();
+        setRunning(false);
+      }
+    }, TICK_MS);
+    return () => clearInterval(id);
+  }, [running, config]);
+
+  // ── Motion ─────────────────────────────────────────────────────────────────
+  const slide = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(slide, {
+      toValue: active ? SCREEN_H : 0,
+      duration: 260,
+      useNativeDriver: true,
+    }).start();
+  }, [active, slide]);
+
+  // Starts closed and opens first, so on Vagus the lotus is fully open on the
+  // first click at 6 s and closed again on the next.
+  const lotus = useRef(new Animated.Value(LOTUS_CLOSED)).current;
+  useEffect(() => {
+    if (!running) {
+      lotus.stopAnimation();
+      lotus.setValue(LOTUS_CLOSED);
+      return;
+    }
+    const ease = Easing.inOut(Easing.sin);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(lotus, { toValue: LOTUS_OPEN, duration: LOTUS_HALF_MS, easing: ease, useNativeDriver: true }),
+        Animated.timing(lotus, { toValue: LOTUS_CLOSED, duration: LOTUS_HALF_MS, easing: ease, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [running, lotus]);
+
+  // ── Layout ─────────────────────────────────────────────────────────────────
+  const lotusSize = tier === "compact" ? 180 : tier === "expanded" ? 300 : 240;
+  const countSize = tier === "compact" ? 64 : tier === "expanded" ? 112 : 88;
+  const timerSize = countIn !== null ? 40 : tier === "compact" ? 48 : tier === "expanded" ? 82 : 72;
+  // The countdown is on by default. Turned off, it still shows while idle (it is
+  // where the length is set) and only leaves the screen during the sit.
+  const headerVisible = showClock || !active;
 
   return (
-    <View style={styles.screen}>
-      {/* Stage — the lotus, the phase word, and the clock only if asked for. */}
-      <View style={styles.stage}>
-        {/* The flower gets its own block so the phase word sits BELOW it rather
-            than across the petals. LotusVisual absolute-fills its parent, so the
-            spacer is what reserves the room. */}
-        <View style={{ height: lotusSize, width: lotusSize }}>
-          {running ? <LotusVisual scale={bloom} tint={t.accentSoft} size={lotusSize} /> : null}
-        </View>
-        <Text style={styles.phase}>{phaseLabel}</Text>
-        {showClock ? (
-          <Text style={styles.clock}>{formatClock(view.totalRemaining)}</Text>
-        ) : (
-          <Text style={styles.clockHidden}>{running ? "" : presetLabel(totalSec)}</Text>
-        )}
-      </View>
-
-      {/* Controls — slide away on Start, exactly as the breath sheet does. */}
-      <Animated.View style={[styles.controls, { transform: [{ translateY: slide }] }]}>
-        <Text style={styles.section}>TYPE</Text>
-        <View style={styles.row}>
-          {MEDITATION_TYPES.map((m) => {
-            const on = m.id === typeId;
-            return (
-              <TouchableOpacity
-                key={m.id}
-                testID={`meditation-type-${m.id}`}
-                disabled={!m.available}
-                activeOpacity={0.7}
-                onPress={() => setTypeId(m.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on, disabled: !m.available }}
-                style={[styles.chip, on && styles.chipOn, !m.available && styles.chipOff]}
-              >
-                <Text
-                  style={[styles.chipText, on && styles.chipTextOn]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                >
-                  {m.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <Text style={styles.blurb}>{type.blurb}</Text>
-
-        <Text style={styles.section}>LENGTH</Text>
-        <View style={styles.row}>
-          {MEDITATION_PRESETS.map((sec) => {
-            const on = sec === totalSec;
-            return (
-              <TouchableOpacity
-                key={sec}
-                testID={`meditation-length-${sec}`}
-                activeOpacity={0.7}
-                onPress={() => setTotalSec(sec)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                style={[styles.chip, on && styles.chipOn]}
-              >
-                <Text style={[styles.chipText, on && styles.chipTextOn]}>{presetLabel(sec)}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
+    <View style={[styles.screen, tier === "expanded" && styles.expandedColumn]}>
+      <View style={[styles.header, !headerVisible && styles.hidden]}>
+        <Text style={typography.timerLabel}>Remaining</Text>
         <TouchableOpacity
-          testID="meditation-show-clock"
+          testID="meditation-clock"
           activeOpacity={0.7}
-          onPress={() => setShowClock((v) => !v)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: showClock }}
-          style={styles.check}
-        >
-          <View style={[styles.box, showClock && styles.boxOn]}>
-            {showClock ? <Text style={styles.tick}>✓</Text> : null}
-          </View>
-          <Text style={styles.checkLabel}>Show the countdown</Text>
-        </TouchableOpacity>
-      </Animated.View>
-
-      <View style={styles.startWrap}>
-        <TouchableOpacity
-          testID="meditation-start-stop"
-          activeOpacity={0.7}
-          onPress={() => (running ? stop() : setRunning(true))}
+          disabled={active}
+          onPress={() => setShowPicker(true)}
           accessibilityRole="button"
-          style={[styles.startBtn, running && styles.stopBtn]}
+          accessibilityLabel="Session length"
         >
-          <Text style={[styles.startText, running && styles.stopText]}>
-            {running ? "Stop" : "Start"}
+          <Text style={[typography.timerCountdown, { fontSize: timerSize }]}>
+            {formatClock(view.totalRemaining)}
           </Text>
         </TouchableOpacity>
       </View>
+
+      <View style={styles.midWrap}>
+        {/* Center: Begin in N during the count-in, the lotus during the sit. */}
+        {countIn !== null ? (
+          <View style={styles.center}>
+            <Text style={styles.beginIn}>Begin in</Text>
+            <Text style={[styles.count, { fontSize: countSize }]}>{countIn}</Text>
+          </View>
+        ) : running ? (
+          <View style={{ width: lotusSize, height: lotusSize }}>
+            <LotusVisual scale={lotus} tint={t.accentSoft} size={lotusSize} />
+          </View>
+        ) : null}
+
+        {/* Setup sheet — covers the center, slides away on Start. */}
+        <Animated.View
+          pointerEvents={active ? "none" : "auto"}
+          style={[styles.sheet, { transform: [{ translateY: slide }] }]}
+        >
+          <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
+            <Text style={styles.section}>TYPE</Text>
+            <View style={styles.row}>
+              {MEDITATION_TYPES.map((m) => (
+                <Chip
+                  key={m.id}
+                  testID={`meditation-type-${m.id}`}
+                  label={m.label}
+                  on={m.id === typeId}
+                  disabled={!m.available}
+                  onPress={() => setTypeId(m.id)}
+                  styles={styles}
+                />
+              ))}
+            </View>
+            <Text style={styles.blurb}>{type.blurb}</Text>
+
+            <Text style={styles.section}>LENGTH</Text>
+            <View style={styles.row}>
+              {MEDITATION_PRESETS.map((sec) => (
+                <Chip
+                  key={sec}
+                  testID={`meditation-length-${sec}`}
+                  label={presetLabel(sec)}
+                  on={sec === totalSec}
+                  onPress={() => setTotalSec(sec)}
+                  styles={styles}
+                />
+              ))}
+            </View>
+
+            <Text style={styles.section}>MID SESSION CUE</Text>
+            <View style={styles.row}>
+              {CHIME_MODES.map((c) => (
+                <Chip
+                  key={c.id}
+                  testID={`meditation-chime-${c.id}`}
+                  label={c.label}
+                  on={c.id === chime}
+                  onPress={() => setChime(c.id)}
+                  styles={styles}
+                />
+              ))}
+            </View>
+
+            <TouchableOpacity
+              testID="meditation-show-clock"
+              activeOpacity={0.7}
+              onPress={() => setShowClock((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: showClock }}
+              style={styles.check}
+            >
+              <View style={[styles.box, showClock && styles.boxOn]}>
+                {showClock ? <Text style={styles.tick}>✓</Text> : null}
+              </View>
+              <Text style={styles.checkLabel}>Show the countdown while sitting</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </Animated.View>
+      </View>
+
+      {/* Shared bottom-anchored container: same place as the other tabs, and its
+          marginBottom is the ad-banner reserve. */}
+      <View style={screenStyles.buttonContainer}>
+        <TouchableOpacity
+          testID="meditation-start-stop"
+          activeOpacity={0.7}
+          onPress={active ? stop : onPressStart}
+          accessibilityRole="button"
+          style={[styles.startBtn, active && styles.stopBtn]}
+        >
+          <Text style={[styles.startText, active && styles.stopText]}>{active ? "Stop" : "Start"}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <TimerPickerModal
+        visible={showPicker}
+        setIsVisible={setShowPicker}
+        initialValue={getTimeParts(totalSec)}
+        onConfirm={(p) => {
+          const sec = p.hours * 3600 + p.minutes * 60 + p.seconds;
+          if (sec > 0) setTotalSec(sec);
+          setShowPicker(false);
+        }}
+        modalTitle="Session length"
+        onCancel={() => setShowPicker(false)}
+        closeOnOverlayPress
+        Audio={Audio}
+        LinearGradient={LinearGradient}
+        styles={pickerStyles}
+        modalProps={{ overlayOpacity: 0.2 }}
+      />
     </View>
+  );
+}
+
+function Chip({
+  label,
+  on,
+  disabled = false,
+  onPress,
+  testID,
+  styles,
+}: {
+  label: string;
+  on: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+  testID: string;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  return (
+    <TouchableOpacity
+      testID={testID}
+      disabled={disabled}
+      activeOpacity={0.7}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on, disabled }}
+      style={[styles.chip, on && styles.chipOn, disabled && styles.chipOff]}
+    >
+      <Text
+        style={[styles.chipText, on && styles.chipTextOn]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
 const makeStyles = (t: BreathTheme) =>
   StyleSheet.create({
-    screen: { flex: 1, paddingHorizontal: t.space.md },
-    // flex, not a fixed height: a sit is mostly empty screen, and the empty
-    // should be distributed around the flower rather than dumped underneath it.
-    stage: {
+    screen: { flex: 1, paddingHorizontal: t.space.lg },
+    expandedColumn: { maxWidth: 600, width: "100%", alignSelf: "center" },
+    header: { alignItems: "center", marginTop: 10 }, // mirrors Pranayama / yoga
+    // Hidden, not removed: keeps the header's height so the lotus doesn't jump
+    // when the countdown is switched off mid-layout.
+    hidden: { opacity: 0 },
+
+    midWrap: {
       flex: 1,
+      alignSelf: "stretch",
+      position: "relative",
+      overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
-      gap: t.space.md,
     },
-    // Ink, not the accent — same reasoning as the breath tab's phase word: the
-    // one thing you might glance at should not be tinted into the background.
-    phase: { color: fixedColors.ink, fontSize: 22, fontWeight: "300", letterSpacing: 2 },
-    clock: { color: t.muted, fontSize: 44, fontWeight: "200", marginTop: t.space.sm },
-    clockHidden: { color: t.label, fontSize: 15, marginTop: t.space.sm },
+    center: { alignItems: "center", justifyContent: "center" },
+    beginIn: { color: t.accentSoft, fontSize: 24, fontWeight: "300", letterSpacing: 2 },
+    count: { color: t.accentSoft, fontWeight: "200", fontVariant: ["tabular-nums"] },
 
-    controls: { gap: t.space.sm, paddingTop: t.space.lg },
-    section: {
-      color: t.label,
-      fontSize: 11,
-      letterSpacing: 1.5,
-      marginTop: t.space.sm,
-    },
+    sheet: { ...StyleSheet.absoluteFillObject, backgroundColor: t.bg },
+    sheetContent: { flexGrow: 1, justifyContent: "center", gap: t.space.sm, paddingVertical: t.space.md },
+    section: { color: t.label, fontSize: 11, letterSpacing: 1.5, marginTop: t.space.sm },
     row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: {
       flexBasis: "30%",
@@ -272,16 +409,6 @@ const makeStyles = (t: BreathTheme) =>
     tick: { color: t.accent, fontSize: 13, lineHeight: 15 },
     checkLabel: { color: t.muted, fontSize: 14 },
 
-    // marginBottom is the RESERVE FOR THE AD BANNER — a 60pt FULL_BANNER is
-    // absolutely positioned at the bottom of every tab scene. Making the stage
-    // flex:1 without this pushed Start straight under the banner, which is the
-    // exact regression BreathScreen already documents at buttonContainerExpanded.
-    // Never shrink it below the banner height.
-    startWrap: {
-      alignItems: "center",
-      paddingTop: t.space.lg,
-      marginBottom: 80,
-    },
     startBtn: {
       borderWidth: 1,
       borderColor: t.label,
