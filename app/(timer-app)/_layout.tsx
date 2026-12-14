@@ -5,6 +5,8 @@ import { Alert, StyleSheet, View } from "react-native";
 import { YogaSvg } from "@/assets/images/svgx/yoga";
 import { PranayamaSvg } from "@/assets/images/svgx/pranayama";
 import { LotusSvg } from "@/assets/images/svgx/lotus";
+import { SadhanaSvg } from "@/assets/images/svgx/sadhana";
+import { SadhanaLaunchProvider } from "@/components/sadhana/sadhana-launch";
 import { useAppColors } from "@/components/user-preferences-context";
 import { ActiveTimerContext } from "@/components/active-timer-context";
 import { guardTabPress } from "@/assets/utils/tab-switch-guard";
@@ -16,6 +18,8 @@ export default function TabLayout() {
 
   return (
     <View style={styles.tabsWithAds}>
+      {/* The provider draws the 2 s fade over the tabs when a Sadhana card launches. */}
+      <SadhanaLaunchProvider>
       {/* <BannerAdsView></BannerAdsView> */}
       <Tabs
         screenOptions={{
@@ -61,6 +65,14 @@ export default function TabLayout() {
         <Tabs.Screen
           name="index"
           options={{
+            title: "My Sadhana",
+            tabBarButtonTestID: "tab-sadhana",
+            tabBarIcon: ({ color }) => <SadhanaSvg color={color} />,
+          }}
+        />
+        <Tabs.Screen
+          name="pranayama"
+          options={{
             title: "Pranayama",
             // testID so E2E (Maestro) can tap the tab — its text label isn't
             // exposed as a matchable element on iOS.
@@ -85,6 +97,7 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
+      </SadhanaLaunchProvider>
     </View>
   );
 }

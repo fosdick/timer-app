@@ -1,17 +1,14 @@
 import { useAppStyles } from "@/components/user-preferences-context";
 import { ThemedView } from "@/components/ThemedView";
-import BreathScreen from "@/components/breath/BreathScreen";
-import { useKeepAwake } from "expo-keep-awake";
+import SadhanaScreen from "@/components/sadhana/SadhanaScreen";
 import { BannerAdsView } from "@/components/banner-ads-view";
 
-
-export default function TabTwoScreen() {
+// My Sadhana — the first tab and where the app opens.
+export default function SadhanaTabScreen() {
   const { screen: screenStyles } = useAppStyles();
-  useKeepAwake();
   return (
     <ThemedView style={screenStyles.viewBody}>
-      <BreathScreen />
-
+      <SadhanaScreen />
       <BannerAdsView></BannerAdsView>
     </ThemedView>
   );

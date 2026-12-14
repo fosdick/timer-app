@@ -1,0 +1,112 @@
+/**
+ * My Sadhana — one-press daily practices.
+ *
+ * A Sadhana card is a named snapshot of ONE tab's settings. Pressing it fades
+ * to that tab (SADHANA_FADE_MS), applies the settings, and starts the session
+ * right away — through the tab's own count-in and start bell, so the practice
+ * begins exactly as if you had set it up by hand and pressed Start.
+ *
+ * Pure data and helpers only (tested); the launch plumbing lives in
+ * components/sadhana/.
+ *
+ * The starter cards are Jarvis's own daily practices (2026-12-14) — the app is
+ * becoming a tool for that practice (docs/product-direction.md).
+ */
+import { NADI_SHODHANA, roundsToSessionSec, type BreathPattern } from "./breath-patterns";
+import type { MeditationTypeId } from "./meditation-types";
+
+/** Which tab a card launches. Matches the route names in app/(timer-app). */
+export type SadhanaTab = "yoga" | "meditation" | "breath";
+
+/** The yoga tab's pose timer, as a Pace sets it (see yoga-paces.ts). */
+export interface YogaSetup {
+  holdSec: number;
+  transitionPauseMs: number;
+  halfMarkPauseMs: number;
+  halfMarkEnabled: boolean;
+}
+
+export interface MeditationSetup {
+  typeId: MeditationTypeId;
+  totalSec: number;
+}
+
+export interface BreathSetup {
+  patternId: string;
+  inhale: number;
+  holdIn: number;
+  exhale: number;
+  holdOut: number;
+  rounds: number;
+}
+
+export type SadhanaCard =
+  | { id: string; name: string; tab: "yoga"; yoga: YogaSetup }
+  | { id: string; name: string; tab: "meditation"; meditation: MeditationSetup }
+  | { id: string; name: string; tab: "breath"; breath: BreathSetup };
+
+/** Total fade: half to dark on the Sadhana tab, half back up on the practice. */
+export const SADHANA_FADE_MS = 2000;
+
+export const STARTER_SADHANA: readonly SadhanaCard[] = [
+  {
+    id: "cacao",
+    name: "Cacao",
+    tab: "yoga",
+    // 30 s holds with two equal 5 s pauses: between poses and at the half mark.
+    yoga: { holdSec: 30, transitionPauseMs: 5000, halfMarkPauseMs: 5000, halfMarkEnabled: true },
+  },
+  {
+    id: "vagus-tone-reset",
+    name: "Vagus Tone Reset",
+    tab: "meditation",
+    meditation: { typeId: "vagus", totalSec: 6 * 60 },
+  },
+  {
+    id: "nadi-shodhana",
+    name: "Nadi Shodhana",
+    tab: "breath",
+    // Breath 8 (inhale = exhale), retention in and out 4, 5 rounds.
+    breath: { patternId: NADI_SHODHANA.id, inhale: 8, holdIn: 4, exhale: 8, holdOut: 4, rounds: 5 },
+  },
+];
+
+const minutes = (sec: number) => {
+  const m = sec / 60;
+  return Number.isInteger(m) ? `${m} min` : `${Math.floor(m)}:${String(sec % 60).padStart(2, "0")}`;
+};
+
+/** A one-line description shown under the card's name. */
+export function sadhanaDetail(card: SadhanaCard): string {
+  switch (card.tab) {
+    case "yoga": {
+      const y = card.yoga;
+      const pause = `${y.transitionPauseMs / 1000} s`;
+      return y.halfMarkEnabled && y.halfMarkPauseMs === y.transitionPauseMs
+        ? `Yoga · ${y.holdSec} s holds · two ${pause} pauses`
+        : `Yoga · ${y.holdSec} s holds · ${pause} pause`;
+    }
+    case "meditation": {
+      const m = card.meditation;
+      const kind = m.typeId.charAt(0).toUpperCase() + m.typeId.slice(1);
+      return `Meditation · ${kind} · ${minutes(m.totalSec)}`;
+    }
+    case "breath": {
+      const b = card.breath;
+      return `Pranayama · ${b.rounds} rounds · ${b.inhale} in, ${b.holdIn} hold, ${b.exhale} out, ${b.holdOut} hold`;
+    }
+  }
+}
+
+/** The breath pattern a card runs: the base pattern with the card's counts. */
+export function sadhanaBreathPattern(base: BreathPattern, b: BreathSetup): BreathPattern {
+  return { ...base, inhale: b.inhale, holdIn: b.holdIn, exhale: b.exhale, holdOut: b.holdOut };
+}
+
+/**
+ * Session length (seconds) for a breath card: its rounds, ending on the final
+ * exhale — the same math the rounds picker uses (count = 1 s).
+ */
+export function sadhanaBreathTotalSec(base: BreathPattern, b: BreathSetup): number {
+  return roundsToSessionSec(sadhanaBreathPattern(base, b), b.rounds, { countDurationSec: 1 });
+}

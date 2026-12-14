@@ -20,6 +20,8 @@ import {
 import { useBreathTimer } from "@/assets/utils/use-breath-timer";
 import { useAmbience } from "@/assets/utils/use-ambience";
 import { useReportActiveTimer } from "@/components/active-timer-context";
+import { useSadhanaRequest } from "@/components/sadhana/sadhana-launch";
+import { sadhanaBreathPattern, sadhanaBreathTotalSec, type BreathSetup } from "@/assets/data/sadhana";
 import { useUserPreferences, isDownbeatEnabled, useAppStyles } from "@/components/user-preferences-context";
 import { getData, storeData } from "@/assets/utils/persistent-storage";
 import { getTimeParts } from "@/assets/utils/format-time";
@@ -86,7 +88,15 @@ export default function BreathScreen() {
   // set lengths, instead of resetting everyone to DEFAULT_TOTAL_SEC.
   const [totalByPattern, setTotalByPattern] = useState<Record<string, number>>({});
   const [legacyTotalSec, setLegacyTotalSec] = useState<number>(DEFAULT_TOTAL_SEC);
-  const totalSec = totalByPattern[patternId] ?? legacyTotalSec;
+  // A My Sadhana card runs its own counts and length WITHOUT saving them: they
+  // last until you change something here or leave the tab, so your saved
+  // settings for the pattern are untouched.
+  const [sadhana, setSadhana] = useState<{ patternId: string; setup: BreathSetup; totalSec: number } | null>(null);
+  const card = sadhana && sadhana.patternId === patternId ? sadhana : null;
+  const totalSec = card ? card.totalSec : (totalByPattern[patternId] ?? legacyTotalSec);
+  // True once saved settings are restored — a card must not be overwritten by them.
+  const [loaded, setLoaded] = useState(false);
+  const [sadhanaStart, setSadhanaStart] = useState(false);
   // Click / downbeat / ambience are saved PER pattern (like customCounts), so each
   // breath style remembers its own sounds. Resolved to the active pattern below.
   const [clickByPattern, setClickByPattern] = useState<Record<string, string>>({});
@@ -106,8 +116,11 @@ export default function BreathScreen() {
   // Memoized so the pattern reference is stable across renders (a new object
   // each render would thrash the timer's memo/effects).
   const pattern = useMemo(
-    () => applyCustom(getPattern(patternId) ?? METRONOME, customCounts),
-    [patternId, customCounts],
+    () =>
+      card
+        ? sadhanaBreathPattern(getPattern(patternId) ?? METRONOME, card.setup)
+        : applyCustom(getPattern(patternId) ?? METRONOME, customCounts),
+    [patternId, customCounts, card],
   );
   const metro = isMetronome(pattern);
 
@@ -163,6 +176,7 @@ export default function BreathScreen() {
         saved?.breathDownbeatByPattern ?? (saved?.breathDownbeat ? seedAll(saved.breathDownbeat) : {}),
       );
       setAmbienceByPattern(saved?.breathAmbienceByPattern ?? (saved?.breathAmbience ? seedAll(saved.breathAmbience) : {}));
+      setLoaded(true);
     })();
   }, []);
 
@@ -229,10 +243,34 @@ export default function BreathScreen() {
         }
         setCountIn(null);
         stopTimer();
+        setSadhana(null); // a card's settings end when you leave the tab
       },
       [stopTimer],
     ),
   );
+
+  // My Sadhana: apply the card's pattern, counts and rounds, then start through
+  // the usual count-in and start bell.
+  useSadhanaRequest("breath", loaded, (c) => {
+    const base = getPattern(c.breath.patternId);
+    if (!base) return;
+    stopCountIn();
+    timer.reset();
+    setPatternId(base.id);
+    setSadhana({ patternId: base.id, setup: c.breath, totalSec: sadhanaBreathTotalSec(base, c.breath) });
+    setSadhanaStart(true);
+  });
+  useEffect(() => {
+    if (!sadhanaStart) return;
+    setSadhanaStart(false);
+    if (prefs.countInEnabled) {
+      beginCountIn();
+    } else {
+      playStart();
+      timer.start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once, with this render's settings
+  }, [sadhanaStart]);
 
   // Slide the counts overlay down on Start (active), back up on Stop.
   useEffect(() => {
@@ -302,6 +340,7 @@ export default function BreathScreen() {
   const applyTotal = (newTotal: number) => {
     const next = { ...totalByPattern, [patternId]: newTotal };
     setTotalByPattern(next);
+    setSadhana(null);
     setShowPicker(false);
     timer.reset();
     persist({ breathTotalByPattern: next });
@@ -310,6 +349,7 @@ export default function BreathScreen() {
   const choosePattern = (p: BreathPattern) => {
     if (active) return;
     timer.reset();
+    setSadhana(null);
     setPatternId(p.id);
     persist({ breathPatternId: p.id });
   };
@@ -319,6 +359,7 @@ export default function BreathScreen() {
     const next = applyCountEdit(pattern, key, value);
     const nextCustom = { ...customCounts, [patternId]: countsOf(next) };
     setCustomCounts(nextCustom);
+    setSadhana(null);
     timer.reset();
     persist({ breathCustomCounts: nextCustom });
   };

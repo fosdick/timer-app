@@ -41,6 +41,7 @@ import { useAppStyles, useYogaTheme } from "@/components/user-preferences-contex
 import type { AppColorTheme } from "@/assets/styles/timer-app";
 import type { YogaColors } from "@/assets/theme/colors";
 import { useFocusEffect } from "expo-router";
+import { useSadhanaRequest } from "./sadhana/sadhana-launch";
 import { YOGA_FLOW_ENABLED } from "@/constants/constants";
 import { PaceListModal } from "./pace-list-modal";
 import { PaceFormModal } from "./pace-form-modal";
@@ -205,6 +206,11 @@ export default function YogaView() {
 
   // When true the save effect is allowed to run — flips after the initial load
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  // The paces and the saved flow restore asynchronously too; a My Sadhana card
+  // waits for all three so a late restore cannot overwrite it.
+  const [pacesLoaded, setPacesLoaded] = useState(false);
+  const [flowLoaded, setFlowLoaded] = useState(false);
+  const [sadhanaStart, setSadhanaStart] = useState(false);
 
   // Helper to scale duration by multiplier (minimum 1 second)
   const getScaledDuration = (duration: number, multiplier: number = durationMultiplier) =>
@@ -270,6 +276,7 @@ export default function YogaView() {
           saveActivePaceId(null);
         }
       }
+      setPacesLoaded(true);
     };
     loadPacesAndActive();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -302,7 +309,7 @@ export default function YogaView() {
         }
       }
     };
-    loadSavedFlow();
+    loadSavedFlow().finally(() => setFlowLoaded(true));
   }, []);
 
   // Initialize first pose when flow is selected
@@ -723,6 +730,31 @@ export default function YogaView() {
     saveActivePaceId(pace.id);
     setShowPaceList(false);
   };
+
+  // My Sadhana: load the card's timing like choosing a pace, then start (with
+  // the start bell, as a fresh Start does). Like any pace choice it becomes the
+  // tab's current settings; no saved pace is marked active.
+  useSadhanaRequest("yoga", settingsLoaded && pacesLoaded && flowLoaded, (card) => {
+    cancelHalfwayPauseAndStop();
+    applyPaceValuesToState({
+      name: card.name,
+      initialTotalTime: card.yoga.holdSec,
+      transitionPauseMs: card.yoga.transitionPauseMs,
+      transitionSound,
+      halfMarkPauseMs: card.yoga.halfMarkPauseMs,
+      halfMarkSound,
+      halfMarkEnabled: card.yoga.halfMarkEnabled,
+    });
+    setActivePaceId(null);
+    saveActivePaceId(null);
+    setSadhanaStart(true);
+  });
+  useEffect(() => {
+    if (!sadhanaStart) return;
+    setSadhanaStart(false);
+    handleStartStop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once, with this render's settings
+  }, [sadhanaStart]);
 
   // "+ Create new Pace" in the list — opens form pre-filled with current
   // hamburger state (matches "Save as Pace" from hamburger for consistency).
