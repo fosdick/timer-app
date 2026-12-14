@@ -14,8 +14,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet } from "react-native";
-import { router, type Href } from "expo-router";
-import { useIsFocused } from "@react-navigation/native";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { SADHANA_FADE_MS, type SadhanaCard, type SadhanaTab } from "@/assets/data/sadhana";
 import { useAppColors } from "@/components/user-preferences-context";
 
@@ -96,7 +95,15 @@ export function useSadhanaRequest<T extends SadhanaTab>(
   apply: (card: Extract<SadhanaCard, { tab: T }>) => void,
 ) {
   const { request, consume } = useContext(SadhanaLaunchContext);
-  const focused = useIsFocused();
+  // Focus tracked with useFocusEffect, like the screens' own stop-on-blur, so
+  // this works anywhere they do (including their smoke tests).
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
   const applyRef = useRef(apply);
   applyRef.current = apply;
 
