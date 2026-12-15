@@ -1,0 +1,173 @@
+/**
+ * Practice log — one record per practice session, across all three tabs.
+ *
+ * This is the user's own history: date, time, how long they actually practised,
+ * which tab, the pattern / pace / meditation by name, the settings it ran with,
+ * whether it was finished or stopped early, and the My Sadhana card that started
+ * it (if any). It feeds future features (e.g. sizing the home screen's practices
+ * by how often they're used) and is kept as plain JSON so it can be exported.
+ *
+ * Pure logic only (tested in __tests__/practice-log.test.ts). Storage and the
+ * React wiring live in assets/utils/use-session-log.ts.
+ *
+ * Duration is ACTIVE practice time, not wall time: pauses don't count, so a sit
+ * paused for a phone call still logs only the minutes sat. A session that sits
+ * idle for IDLE_CLOSE_MS is treated as over; starting again opens a new one.
+ */
+
+export type PracticeKind = "yoga" | "breath" | "meditation";
+export type PracticeOutcome = "completed" | "stopped";
+
+/** Settings snapshot: flat and JSON-safe so records stay easy to read/export. */
+export type PracticeSettings = Record<string, string | number | boolean | null>;
+
+export interface SessionMeta {
+  /** Human name: pattern ("Nadi Shodhana"), meditation type ("Vagus"), or
+   *  yoga pace / flow ("Cacao", "Morning Practice", "30 s holds"). */
+  name: string;
+  /** Planned length in seconds, when the practice has one (yoga holds don't). */
+  plannedSec: number | null;
+  settings: PracticeSettings;
+  /** The My Sadhana card that started this session, if any. */
+  sadhana?: { id: string; name: string } | null;
+}
+
+export interface PracticeSession {
+  /** Record format version, for future migrations. */
+  v: 1;
+  id: string;
+  kind: PracticeKind;
+  name: string;
+  /** Start instant, ISO-8601 UTC. */
+  startedAt: string;
+  /** The user's local calendar date and clock time at the start (readable). */
+  localDate: string; // YYYY-MM-DD
+  localTime: string; // HH:MM (24 h)
+  /** Minutes EAST of UTC at the start (e.g. -360 for CST), so local time can be rebuilt. */
+  utcOffsetMin: number;
+  /** Active practice time in whole seconds (pauses excluded). */
+  durationSec: number;
+  plannedSec: number | null;
+  outcome: PracticeOutcome;
+  settings: PracticeSettings;
+  /** Event counts gathered during the session, e.g. { holds: 12 } for yoga. */
+  counts?: Record<string, number>;
+  sadhanaId?: string;
+  sadhanaName?: string;
+}
+
+export interface PracticeLog {
+  v: 1;
+  sessions: PracticeSession[];
+}
+
+/** Sessions shorter than this are accidental starts and aren't recorded. */
+export const MIN_LOGGED_SEC = 10;
+/** A session idle (paused) this long is over; the next start opens a new one. */
+export const IDLE_CLOSE_MS = 10 * 60 * 1000;
+/** Oldest records are dropped past this many (years of daily practice). */
+export const MAX_SESSIONS = 5000;
+/** A session that got within this many seconds of its planned length counts as completed. */
+export const COMPLETE_TOLERANCE_SEC = 2;
+
+export const emptyLog = (): PracticeLog => ({ v: 1, sessions: [] });
+
+/** A session in progress (also what's saved as "pending" so a force-quit isn't lost). */
+export interface OpenSession {
+  kind: PracticeKind;
+  meta: SessionMeta;
+  startedAtMs: number;
+  /** Active time banked from earlier run segments. */
+  activeMs: number;
+  /** When the current run segment began; null while paused. */
+  activeSinceMs: number | null;
+  /** When the last run segment ended (for the idle check); null while running. */
+  pausedAtMs: number | null;
+  counts: Record<string, number>;
+}
+
+export function openSession(kind: PracticeKind, meta: SessionMeta, nowMs: number): OpenSession {
+  return { kind, meta, startedAtMs: nowMs, activeMs: 0, activeSinceMs: nowMs, pausedAtMs: null, counts: {} };
+}
+
+export function resumeSession(s: OpenSession, nowMs: number): OpenSession {
+  if (s.activeSinceMs !== null) return s;
+  return { ...s, activeSinceMs: nowMs, pausedAtMs: null };
+}
+
+export function pauseSession(s: OpenSession, nowMs: number): OpenSession {
+  if (s.activeSinceMs === null) return s;
+  return {
+    ...s,
+    activeMs: s.activeMs + Math.max(0, nowMs - s.activeSinceMs),
+    activeSinceMs: null,
+    pausedAtMs: nowMs,
+  };
+}
+
+export function bumpCount(s: OpenSession, key: string, by = 1): OpenSession {
+  return { ...s, counts: { ...s.counts, [key]: (s.counts[key] ?? 0) + by } };
+}
+
+export function activeSeconds(s: OpenSession, nowMs: number): number {
+  const running = s.activeSinceMs !== null ? Math.max(0, nowMs - s.activeSinceMs) : 0;
+  return (s.activeMs + running) / 1000;
+}
+
+/** True when a paused session has been idle long enough to count as over. */
+export function isStale(s: OpenSession, nowMs: number): boolean {
+  return s.activeSinceMs === null && s.pausedAtMs !== null && nowMs - s.pausedAtMs >= IDLE_CLOSE_MS;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Close a session into a record, or null if it's too short to keep.
+ * `finished` = the practice reached its natural end. A session that got within
+ * COMPLETE_TOLERANCE_SEC of its planned length also counts as completed, so a
+ * missed "finished" signal can't mislabel a full sit as stopped.
+ */
+export function closeSession(s: OpenSession, nowMs: number, finished: boolean): PracticeSession | null {
+  const sec = activeSeconds(s, nowMs);
+  if (sec < MIN_LOGGED_SEC) return null;
+  const durationSec = Math.round(sec);
+  const planned = s.meta.plannedSec;
+  const reached = planned !== null && planned > 0 && sec >= planned - COMPLETE_TOLERANCE_SEC;
+  const start = new Date(s.startedAtMs);
+  const rec: PracticeSession = {
+    v: 1,
+    id: `${s.kind}-${s.startedAtMs}`,
+    kind: s.kind,
+    name: s.meta.name,
+    startedAt: start.toISOString(),
+    localDate: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
+    localTime: `${pad(start.getHours())}:${pad(start.getMinutes())}`,
+    utcOffsetMin: -start.getTimezoneOffset(),
+    durationSec,
+    plannedSec: planned,
+    outcome: finished || reached ? "completed" : "stopped",
+    settings: s.meta.settings,
+  };
+  if (Object.keys(s.counts).length) rec.counts = { ...s.counts };
+  if (s.meta.sadhana) {
+    rec.sadhanaId = s.meta.sadhana.id;
+    rec.sadhanaName = s.meta.sadhana.name;
+  }
+  return rec;
+}
+
+/** Add a record (deduped by id), newest last, capped at MAX_SESSIONS. */
+export function appendSession(log: PracticeLog, rec: PracticeSession): PracticeLog {
+  const sessions = log.sessions.filter((x) => x.id !== rec.id);
+  sessions.push(rec);
+  sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  return { v: 1, sessions: sessions.slice(-MAX_SESSIONS) };
+}
+
+/** Accept whatever is in storage; anything unrecognised becomes an empty log. */
+export function parseLog(raw: unknown): PracticeLog {
+  if (raw && typeof raw === "object" && Array.isArray((raw as PracticeLog).sessions)) {
+    return { v: 1, sessions: (raw as PracticeLog).sessions.filter((x) => x && typeof x.id === "string") };
+  }
+  return emptyLog();
+}

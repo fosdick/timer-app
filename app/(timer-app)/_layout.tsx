@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import React, { useContext } from "react";
+import React, { useContext, useEffect } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 // import { useKeepAwake } from "expo-keep-awake";
 import { YogaSvg } from "@/assets/images/svgx/yoga";
@@ -10,8 +10,14 @@ import { SadhanaLaunchProvider } from "@/components/sadhana/sadhana-launch";
 import { useAppColors } from "@/components/user-preferences-context";
 import { ActiveTimerContext } from "@/components/active-timer-context";
 import { guardTabPress } from "@/assets/utils/tab-switch-guard";
+import { flushPendingSessions } from "@/assets/utils/use-session-log";
 
 export default function TabLayout() {
+  // Log any practice session cut off when the app was last killed. Done here,
+  // at launch, because each tab only mounts once it is first opened.
+  useEffect(() => {
+    flushPendingSessions();
+  }, []);
   // useKeepAwake();
   const { isAnyTimerRunning } = useContext(ActiveTimerContext);
   const c = useAppColors();

@@ -26,6 +26,7 @@ import { useUserPreferences, isDownbeatEnabled, useAppStyles } from "@/component
 import { getData, storeData } from "@/assets/utils/persistent-storage";
 import { getTimeParts } from "@/assets/utils/format-time";
 import { playStart, playEndChime } from "@/assets/utils/sounds";
+import { useSessionLog } from "@/assets/utils/use-session-log";
 
 import { useWindowDimensions } from "react-native";
 import { PatternPicker } from "./PatternPicker";
@@ -91,7 +92,13 @@ export default function BreathScreen() {
   // A My Sadhana card runs its own counts and length WITHOUT saving them: they
   // last until you change something here or leave the tab, so your saved
   // settings for the pattern are untouched.
-  const [sadhana, setSadhana] = useState<{ patternId: string; setup: BreathSetup; totalSec: number } | null>(null);
+  const [sadhana, setSadhana] = useState<{
+    patternId: string;
+    setup: BreathSetup;
+    totalSec: number;
+    cardId: string;
+    cardName: string;
+  } | null>(null);
   const card = sadhana && sadhana.patternId === patternId ? sadhana : null;
   const totalSec = card ? card.totalSec : (totalByPattern[patternId] ?? legacyTotalSec);
   // True once saved settings are restored — a card must not be overwritten by them.
@@ -192,6 +199,30 @@ export default function BreathScreen() {
 
   useAmbience(getAmbience(ambienceId).asset, timer.isRunning);
 
+  // Practice log: the sequence itself is the session (the count-in isn't);
+  // pausing keeps it open, a reset or a new pattern ends it.
+  useSessionLog("breath", {
+    active: timer.isRunning,
+    finished: timer.view.finished,
+    atRest: timer.view.totalRemaining >= effectiveTotalSec,
+    meta: () => ({
+      name: pattern.name,
+      plannedSec: effectiveTotalSec,
+      settings: {
+        patternId,
+        inhale: pattern.inhale,
+        holdIn: pattern.holdIn,
+        exhale: pattern.exhale,
+        holdOut: pattern.holdOut,
+        rounds: metro || !prefs.useRounds ? null : sessionSecToRounds(pattern, effectiveTotalSec, { countDurationSec: 1 }),
+        click: clickId,
+        downbeat: downbeatActive ? downbeatId : null,
+        ambience: ambienceId,
+      },
+      sadhana: card ? { id: card.cardId, name: card.cardName } : null,
+    }),
+  });
+
   // Count-in ("Begin in N"): a pre-roll before a FRESH sequence so the user can
   // settle / place their hands (esp. Nadi Shodhana) before the practice starts.
   // null = not counting in. It does NOT run on resume — only a fresh start.
@@ -257,7 +288,13 @@ export default function BreathScreen() {
     stopCountIn();
     timer.reset();
     setPatternId(base.id);
-    setSadhana({ patternId: base.id, setup: c.breath, totalSec: sadhanaBreathTotalSec(base, c.breath) });
+    setSadhana({
+      patternId: base.id,
+      setup: c.breath,
+      totalSec: sadhanaBreathTotalSec(base, c.breath),
+      cardId: c.id,
+      cardName: c.name,
+    });
     setSadhanaStart(true);
   });
   useEffect(() => {

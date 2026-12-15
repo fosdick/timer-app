@@ -35,6 +35,7 @@ import { fixedColors } from "@/assets/theme/accent";
 import { useAmbience } from "@/assets/utils/use-ambience";
 import { getTimeParts } from "@/assets/utils/format-time";
 import { playEndChime, playStart } from "@/assets/utils/sounds";
+import { useSessionLog } from "@/assets/utils/use-session-log";
 import { useReportActiveTimer } from "@/components/active-timer-context";
 import { useAppStyles, useUserPreferences, useYogaTheme } from "@/components/user-preferences-context";
 import { DEFAULT_CLICK_ID, getAmbience, getClickSound } from "@/components/breath/breath-sounds";
@@ -99,6 +100,21 @@ export default function MeditationScreen() {
   }, [config, active]);
 
   useAmbience(type.ambienceId ? getAmbience(type.ambienceId).asset : null, running);
+
+  // Practice log: the sit is the session (not the count-in). There's no pause
+  // here — Stop ends it. `sadhanaCard` names the card that started it, if any.
+  const sadhanaCard = useRef<{ id: string; name: string } | null>(null);
+  useSessionLog("meditation", {
+    active: running,
+    finished: view.finished,
+    atRest: !running,
+    meta: () => ({
+      name: type.label,
+      plannedSec: totalSec,
+      settings: { typeId, totalSec, chime, visual, showClock },
+      sadhana: sadhanaCard.current,
+    }),
+  });
   useReportActiveTimer("meditation", active);
 
   // ── Count-in ───────────────────────────────────────────────────────────────
@@ -132,6 +148,7 @@ export default function MeditationScreen() {
   const stop = useCallback(() => {
     stopCountIn();
     setRunning(false);
+    sadhanaCard.current = null;
   }, [stopCountIn]);
 
   // Leaving the tab (e.g. a confirmed tab switch) ends the sit, as on Pranayama.
@@ -142,6 +159,7 @@ export default function MeditationScreen() {
   // so a card never changes what the tab shows next time.
   useSadhanaRequest("meditation", true, (card) => {
     stop();
+    sadhanaCard.current = { id: card.id, name: card.name };
     setTypeId(card.meditation.typeId);
     setTotalSec(card.meditation.totalSec);
     setSadhanaStart(true);
@@ -168,6 +186,7 @@ export default function MeditationScreen() {
       if (v.finished) {
         playEndChime();
         setRunning(false);
+        sadhanaCard.current = null; // the log read it when the sit began
       }
     }, TICK_MS);
     return () => clearInterval(id);

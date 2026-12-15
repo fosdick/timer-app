@@ -40,3 +40,24 @@ What the research says, briefly (checked 2026-12-14):
 
 Possible later, not requested: a 5 s / 5 s option (6 breaths a minute) or a longer exhale, if
 Jarvis wants to experiment.
+
+## My Sadhana as home: the practice log and the sphere (exploring, 2026-12-14)
+
+My Sadhana is meant to become more of a home than a list. Two pieces, in this order:
+
+- **The practice log** (built on `dev-practice-log`): one record per session, across all three
+  tabs. Each record has the date and time, active minutes (pauses don't count), the tab, the
+  pattern, pace or flow by name, the settings it ran with, finished or stopped early, and the
+  My Sadhana card that started it. It's JSON in AsyncStorage (`practiceLog`). Format and rules:
+  `assets/data/practice-log.ts`.
+- **The sphere** (mockup only so far): practices as circles on a slowly turning globe. Drag to
+  turn it; a circle grows as it comes to the front and centre, then fades round the back and off
+  the screen. Tap a circle to bring it to the centre, and tap the centre circle to begin.
+
+**Circle size = days, not minutes.** A circle's size is how many of the last 14 days that
+practice was done. Counting minutes would let long flows dominate, and counting sessions treats a
+6-minute sit and a 30-minute flow alike. Counting days reflects rhythm ("did I breathe today?"),
+which fits a daily practice. Decided by Jarvis, 2026-12-14.
+
+**The sankalpa is out of scope for now.** Jarvis's own sankalpa is 10,000 malas, but that goal is
+personal, not a data point every user has. Don't build it into the shared log or the sphere.

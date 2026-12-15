@@ -42,6 +42,7 @@ import type { AppColorTheme } from "@/assets/styles/timer-app";
 import type { YogaColors } from "@/assets/theme/colors";
 import { useFocusEffect } from "expo-router";
 import { useSadhanaRequest } from "./sadhana/sadhana-launch";
+import { useSessionLog } from "@/assets/utils/use-session-log";
 import { YOGA_FLOW_ENABLED } from "@/constants/constants";
 import { PaceListModal } from "./pace-list-modal";
 import { PaceFormModal } from "./pace-form-modal";
@@ -211,6 +212,8 @@ export default function YogaView() {
   const [pacesLoaded, setPacesLoaded] = useState(false);
   const [flowLoaded, setFlowLoaded] = useState(false);
   const [sadhanaStart, setSadhanaStart] = useState(false);
+  // The My Sadhana card behind the next session, handed to the log when it opens.
+  const sadhanaCardRef = useRef<{ id: string; name: string } | null>(null);
 
   // Helper to scale duration by multiplier (minimum 1 second)
   const getScaledDuration = (duration: number, multiplier: number = durationMultiplier) =>
@@ -457,6 +460,7 @@ export default function YogaView() {
 
         // If we just hit 0, advance to next pose immediately (no extra tick)
         if (newTime === 0) {
+          sessionLog.count("holds");
           if (isManualMode) {
             // Manual mode: play sound, pause for transitionPauseMs, then repeat
             playTimerSound(YOGA_SOUND_REQUIRE[transitionSoundRef.current]);
@@ -544,6 +548,7 @@ export default function YogaView() {
     } else {
       // Flow complete
       cancelHalfwayPauseAndStop();
+      sessionLog.end(true);
       setHalfwayChimePlayed(false);
       initializeFirstPose(selectedFlow);
     }
@@ -679,6 +684,7 @@ export default function YogaView() {
   const handleStopFromPause = () => {
     setShowPauseOverlay(false);
     cancelHalfwayPauseAndStop();
+    sessionLog.end(false);
     if (isManualMode) {
       setTimeRemaining(initialTotalTime);
     } else if (selectedFlow) {
@@ -734,8 +740,42 @@ export default function YogaView() {
   // My Sadhana: load the card's timing like choosing a pace, then start (with
   // the start bell, as a fresh Start does). Like any pace choice it becomes the
   // tab's current settings; no saved pace is marked active.
+  // Practice log: Start → Stop is a pause (state is kept), so a yoga session runs
+  // across pauses and transitions until it sits idle for ten minutes, the flow
+  // completes, or the user stops from the pause menu. Each finished hold counts.
+  const sessionLog = useSessionLog("yoga", {
+    active: isRunning || isAutoTimerPaused || isInTransition,
+    finished: false,
+    atRest: false,
+    meta: () => {
+      const card = sadhanaCardRef.current;
+      sadhanaCardRef.current = null;
+      const pace = paces.find((p) => p.id === activePaceId);
+      const flowMode = !isManualMode && !!selectedFlow;
+      return {
+        name: flowMode ? selectedFlow!.name : pace?.name ?? `${initialTotalTime} s holds`,
+        plannedSec: null,
+        settings: {
+          mode: flowMode ? "flow" : "manual",
+          flowId: flowMode ? selectedFlow!.id : null,
+          durationMultiplier: flowMode ? durationMultiplier : null,
+          holdSec: flowMode ? null : initialTotalTime,
+          transitionPauseMs,
+          halfMarkEnabled,
+          halfMarkPauseMs: halfMarkEnabled ? halfMarkPauseMs : null,
+          transitionSound,
+          halfMarkSound,
+          paceId: activePaceId,
+        },
+        sadhana: card,
+      };
+    },
+  });
+
   useSadhanaRequest("yoga", settingsLoaded && pacesLoaded && flowLoaded, (card) => {
     cancelHalfwayPauseAndStop();
+    sessionLog.end(false); // a card always starts a fresh session
+    sadhanaCardRef.current = { id: card.id, name: card.name };
     applyPaceValuesToState({
       name: card.name,
       initialTotalTime: card.yoga.holdSec,
