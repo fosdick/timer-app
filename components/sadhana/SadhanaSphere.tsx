@@ -7,8 +7,8 @@
  *   them all away, the nearest glides back so the screen is never empty.
  * - Circles swell near the centre and shrink and fade towards the far side,
  *   and they bleed off the edges rather than staying inside a ring.
- * - A circle's base size is how many of the last 14 days its card was
- *   practised (days, not minutes: a 6-minute sit and a 40-minute flow
+ * - A circle's base size is how many days of the frequency window (a User
+ *   Preference, default 14) its card was practised (days, not minutes: a 6-minute sit and a 40-minute flow
  *   weigh the same for showing up).
  *
  * The geometry is pure and tested in assets/utils/sphere.ts. The animation
@@ -45,7 +45,6 @@ import {
 import { useAccent, useAppColors } from "@/components/user-preferences-context";
 import { useBreathTheme } from "@/components/breath/breath-theme";
 
-const SPAN_DAYS = 14;
 const DRAG_SLOP = 10; // pt from where the finger went down before a touch counts as a drag
 const MAX_SPIN = 6; // rad/s: the fastest a fling can turn the globe
 const HOLD_MS = 8000; // after a circle glides to the centre, the drift waits this long
@@ -54,11 +53,14 @@ const DRIFT = [0.07, 0.018] as const; // rad/s, sideways and up/down
 export function SadhanaSphere({
   cards,
   days,
+  span,
   onBegin,
 }: {
   cards: readonly SadhanaCard[];
-  /** Practice days in the last 14, by card id. */
+  /** Practice days within the frequency window, by card id. */
   days: Record<string, number>;
+  /** The frequency window in days (User Preferences): a card practised every day of it is full size. */
+  span: number;
   onBegin: (card: SadhanaCard) => void;
 }) {
   const accent = useAccent();
@@ -70,7 +72,7 @@ export function SadhanaSphere({
   const [reduceMotion, setReduceMotion] = useState(false);
 
   const points = useMemo(() => spherePoints(cards.length), [cards.length]);
-  const bases = useMemo(() => cards.map((card) => baseSize(days[card.id] ?? 0, SPAN_DAYS)), [cards, days]);
+  const bases = useMemo(() => cards.map((card) => baseSize(days[card.id] ?? 0, span)), [cards, days, span]);
 
   const R = useRef<Mat3>(IDENTITY);
   const vel = useRef<[number, number]>([0, 0]);

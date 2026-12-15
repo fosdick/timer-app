@@ -138,9 +138,9 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
 - A circle's size comes from **how often** that practice is done: a frequency measure, NOT
   minutes or total time. Today: distinct days practised within a recent window. The window
   length (14 days) is NOT canon; it is meant to be a user preference.
-- **Open, 2026-12-14:** the 14-day window is still hard-coded (`SPAN_DAYS` in
-  `components/sadhana/SadhanaSphere.tsx`). Making it a User Preferences setting has not been
-  built yet.
+- The window is the User Preferences setting "Practice frequency over": 1 week, 2 weeks
+  (default), 1 month or 3 months (`frequencyWindowDays`). The practice history summary counts
+  over the same window. Built 2026-12-14.
 - Provenance: user, 2026-12-14. The idea: "not a list, circles... orbits the center, drags on
   touch and gets bigger near the center... popular circles stay larger." Days over minutes: "let's
   go with days, not minutes." Ratified the same day with an edit: the 14 days is "a preference

@@ -3,6 +3,8 @@ import {
   dayLabel,
   formatDuration,
   historyByDay,
+  DEFAULT_FREQUENCY_WINDOW,
+  parseFrequencyWindow,
   practiceDaysByCard,
   recentSummary,
   bumpCount,
@@ -175,5 +177,26 @@ describe("practice history helpers", () => {
       ],
     };
     expect(practiceDaysByCard(log, "2026-12-14")).toEqual({ cacao: 2, "nadi-shodhana": 1 });
+  });
+
+  it("reads the frequency window preference, defaulting to two weeks", () => {
+    expect(DEFAULT_FREQUENCY_WINDOW).toBe(14);
+    expect(parseFrequencyWindow(30)).toBe(30);
+    expect(parseFrequencyWindow(undefined)).toBe(14);
+    expect(parseFrequencyWindow(21)).toBe(14);
+    expect(parseFrequencyWindow("7")).toBe(14);
+  });
+
+  it("counts card days over whichever window is chosen", () => {
+    const log = {
+      v: 1 as const,
+      sessions: [
+        { ...rec("2026-12-14", "07:00", 60), sadhanaId: "cacao" },
+        { ...rec("2026-12-01", "07:00", 60), sadhanaId: "cacao" },
+      ],
+    };
+    expect(practiceDaysByCard(log, "2026-12-14", 7)).toEqual({ cacao: 1 });
+    expect(practiceDaysByCard(log, "2026-12-14", 30)).toEqual({ cacao: 2 });
+    expect(recentSummary(log, "2026-12-14", 7).days).toBe(1);
   });
 });

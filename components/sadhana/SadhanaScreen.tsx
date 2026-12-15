@@ -2,7 +2,8 @@
  * My Sadhana — your daily practices.
  *
  * Shown as a turning sphere of circles (SadhanaSphere), sized by how many of
- * the last 14 days each was practised. With VoiceOver on it is a plain list
+ * the frequency window (User Preferences; default 14 days) each was practised.
+ * With VoiceOver on it is a plain list
  * instead, since a screen reader cannot turn a globe. Either way a card fades
  * to its tab and starts that practice right away (see sadhana-launch.tsx).
  * For now the cards are the starters in assets/data/sadhana.ts; saving your
@@ -16,7 +17,7 @@ import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { SadhanaSphere } from "./SadhanaSphere";
 import { STARTER_SADHANA, sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
-import { useYogaTheme } from "@/components/user-preferences-context";
+import { useUserPreferences, useYogaTheme } from "@/components/user-preferences-context";
 import { useSadhanaLaunch } from "./sadhana-launch";
 
 export default function SadhanaScreen() {
@@ -26,6 +27,7 @@ export default function SadhanaScreen() {
   const launch = useSadhanaLaunch();
   const screenReader = useScreenReader();
   const [days, setDays] = useState<Record<string, number>>({});
+  const span = useUserPreferences().prefs.frequencyWindowDays;
 
   // Re-read the log each time the tab comes into view, so a practice just
   // finished grows its circle.
@@ -33,12 +35,12 @@ export default function SadhanaScreen() {
     useCallback(() => {
       let live = true;
       loadPracticeLog().then((log) => {
-        if (live) setDays(practiceDaysByCard(log, localDateOf(new Date())));
+        if (live) setDays(practiceDaysByCard(log, localDateOf(new Date()), span));
       });
       return () => {
         live = false;
       };
-    }, []),
+    }, [span]),
   );
 
   if (!screenReader) {
@@ -48,7 +50,7 @@ export default function SadhanaScreen() {
           <Text style={[typography.h2, styles.title]}>My Sadhana</Text>
           <Text style={styles.subtitle}>Your daily practice</Text>
         </View>
-        <SadhanaSphere cards={STARTER_SADHANA} days={days} onBegin={launch} />
+        <SadhanaSphere cards={STARTER_SADHANA} days={days} span={span} onBegin={launch} />
       </View>
     );
   }

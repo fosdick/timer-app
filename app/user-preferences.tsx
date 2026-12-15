@@ -22,13 +22,25 @@ import { UserSvg, PRONOUNS, PRONOUN_LABELS, type Pronoun } from "@/assets/images
 import { type AppColorTheme } from "@/assets/styles/timer-app";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
 import { PracticeHistory } from "@/components/practice-history";
+import {
+  FREQUENCY_WINDOWS,
+  FREQUENCY_WINDOW_LABELS,
+  type FrequencyWindow,
+} from "@/assets/data/practice-log";
 
 export default function UserPreferencesScreen() {
   const c = useAppColors();
   const bt = useBreathTheme();
   const styles = useMemo(() => makeStyles(c, bt), [c, bt]);
-  const { prefs, setUseRounds, setCountInEnabled, setCountInSec, setAccentId, setPronoun } =
-    useUserPreferences();
+  const {
+    prefs,
+    setUseRounds,
+    setCountInEnabled,
+    setCountInSec,
+    setAccentId,
+    setPronoun,
+    setFrequencyWindowDays,
+  } = useUserPreferences();
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -46,6 +58,7 @@ export default function UserPreferencesScreen() {
       />
       <AccentRow selected={prefs.accentId} onSelect={setAccentId} />
       <PronounRow selected={prefs.pronoun} onSelect={setPronoun} />
+      <FrequencyWindowRow selected={prefs.frequencyWindowDays} onSelect={setFrequencyWindowDays} />
       <PracticeHistory />
     </ScrollView>
   );
@@ -176,6 +189,59 @@ function PronounRow({
           );
         })}
       </View>
+    </View>
+  );
+}
+
+/**
+ * How far back "how often" looks. Sizes the circles on the My Sadhana sphere
+ * (practice days within this window) and sets the span of the history summary.
+ * Same chip idiom as Colour and Pronoun.
+ */
+function FrequencyWindowRow({
+  selected,
+  onSelect,
+}: {
+  selected: FrequencyWindow;
+  onSelect: (value: FrequencyWindow) => void;
+}) {
+  const accent = useAccent();
+  const c = useAppColors();
+  const bt = useBreathTheme();
+  const styles = useMemo(() => makeStyles(c, bt), [c, bt]);
+  return (
+    <View style={styles.accentBlock}>
+      <Text style={[styles.accentTitle, { color: accent.muted }]}>Practice frequency over</Text>
+      <View style={styles.accentRow}>
+        {FREQUENCY_WINDOWS.map((days) => {
+          const on = days === selected;
+          return (
+            <TouchableOpacity
+              key={days}
+              testID={`frequency-window-${days}`}
+              activeOpacity={0.7}
+              onPress={() => onSelect(days)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`Measure practice frequency over ${FREQUENCY_WINDOW_LABELS[days]}`}
+              style={[styles.windowChip, { borderColor: on ? accent.muted : accent.trackOff }]}
+            >
+              <Text
+                style={[
+                  styles.accentLabel,
+                  { color: on ? accent.bright : accent.muted, fontWeight: on ? "600" : "400" },
+                ]}
+                numberOfLines={1}
+              >
+                {FREQUENCY_WINDOW_LABELS[days]}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <Text style={[styles.windowNote, { color: bt.muted }]}>
+        Sizes the circles on My Sadhana by how many days you practised each.
+      </Text>
     </View>
   );
 }
@@ -339,6 +405,18 @@ const makeStyles = (c: AppColorTheme, bt: BreathTheme) =>
     alignItems: "center",
     justifyContent: "center",
   },
+  // Two across: four choices sit as an even 2x2 grid.
+  windowChip: {
+    flexBasis: "45%",
+    flexGrow: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+  },
+  windowNote: { fontSize: 13, lineHeight: 19, marginTop: 10 },
   swatch: { flexDirection: "row", gap: 2 },
   swatchBar: { width: 6, height: 18, borderRadius: 2 },
   // flexShrink is what makes adjustsFontSizeToFit work: without it the Text has

@@ -254,3 +254,28 @@ export function practiceDaysByCard(log: PracticeLog, today: string, span = 14): 
   }
   return Object.fromEntries(Object.entries(days).map(([id, d]) => [id, d.size]));
 }
+
+// ── Frequency window (User Preferences) ───────────────────────────────────────
+
+/**
+ * How far back "how often" looks: the sphere sizes circles by practice days
+ * within this window, and the history summary counts over it. A preference,
+ * not a fixed rule (canonical entry 9).
+ */
+export const FREQUENCY_WINDOWS = [7, 14, 30, 90] as const;
+export type FrequencyWindow = (typeof FREQUENCY_WINDOWS)[number];
+export const DEFAULT_FREQUENCY_WINDOW: FrequencyWindow = 14;
+
+export const FREQUENCY_WINDOW_LABELS: Record<FrequencyWindow, string> = {
+  7: "1 week",
+  14: "2 weeks",
+  30: "1 month",
+  90: "3 months",
+};
+
+/** A saved value, or the default when it is missing or not one of the choices. */
+export function parseFrequencyWindow(value: unknown): FrequencyWindow {
+  return (FREQUENCY_WINDOWS as readonly unknown[]).includes(value)
+    ? (value as FrequencyWindow)
+    : DEFAULT_FREQUENCY_WINDOW;
+}

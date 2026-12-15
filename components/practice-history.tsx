@@ -12,14 +12,15 @@ import {
   recentSummary,
 } from "@/assets/data/practice-log";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
-import { useAccent, useAppColors } from "@/components/user-preferences-context";
+import { useAccent, useAppColors, useUserPreferences } from "@/components/user-preferences-context";
 import { useBreathTheme } from "@/components/breath/breath-theme";
 
 const PAGE = 30;
 
 /**
  * Practice history: a read-only list of logged sessions, newest first and
- * grouped by day, under a one-line summary of the last 14 days. Reloads each
+ * grouped by day, under a one-line summary over the frequency window chosen
+ * above it (default 14 days). Reloads each
  * time the screen comes into focus, so a session just finished shows up.
  */
 export function PracticeHistory() {
@@ -28,6 +29,7 @@ export function PracticeHistory() {
   const bt = useBreathTheme();
   const [log, setLog] = useState<PracticeLog>(emptyLog());
   const [limit, setLimit] = useState(PAGE);
+  const span = useUserPreferences().prefs.frequencyWindowDays;
 
   useFocusEffect(
     useCallback(() => {
@@ -41,7 +43,7 @@ export function PracticeHistory() {
 
   const today = localDateOf(new Date());
   const days = useMemo(() => historyByDay(log, today, limit), [log, today, limit]);
-  const summary = useMemo(() => recentSummary(log, today), [log, today]);
+  const summary = useMemo(() => recentSummary(log, today, span), [log, today, span]);
   const total = log.sessions.length;
 
   const text = c.headerLiteShade;
@@ -56,7 +58,7 @@ export function PracticeHistory() {
       ) : (
         <>
           <Text style={[styles.summary, { color: text }]}>
-            Last 14 days: practised on {summary.days} {summary.days === 1 ? "day" : "days"}
+            Last {span} days: practised on {summary.days} {summary.days === 1 ? "day" : "days"}
             {summary.totalSec > 0 ? ` · ${formatDuration(summary.totalSec)}` : ""}
           </Text>
 

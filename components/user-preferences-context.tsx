@@ -19,6 +19,9 @@
  * - accentId: which colour accent the app uses. Accent-only theming — the ramp in
  *   assets/theme/accent.ts changes, the dark ground and neutrals never do. Green is
  *   the brand (the logo is green) and is the default.
+ * - frequencyWindowDays: how far back "how often" looks. The My Sadhana sphere
+ *   sizes circles by practice days within it, and the practice history summary
+ *   counts over it. Default 2 weeks.
  */
 import React, {
   createContext,
@@ -33,6 +36,11 @@ import { ACCENTS, DEFAULT_ACCENT_ID, type Accent, type AccentId,
   ACCENT_ALIASES,
 } from "@/assets/theme/accent";
 import { PRONOUNS, type Pronoun } from "@/assets/images/svgx/user";
+import {
+  DEFAULT_FREQUENCY_WINDOW,
+  parseFrequencyWindow,
+  type FrequencyWindow,
+} from "@/assets/data/practice-log";
 import {
   makeColorTheme,
   makeTimerStyles,
@@ -51,6 +59,7 @@ export type UserPreferences = {
   countInSec: number;
   accentId: AccentId;
   pronoun: Pronoun;
+  frequencyWindowDays: FrequencyWindow;
 };
 
 /** Bounds for the "Begin in" pre-roll duration (whole seconds). */
@@ -64,6 +73,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   countInSec: 8,
   accentId: DEFAULT_ACCENT_ID,
   pronoun: "they",
+  frequencyWindowDays: DEFAULT_FREQUENCY_WINDOW,
 };
 
 /** Patterns with downbeats on by default (only Viloma, per product). */
@@ -85,6 +95,7 @@ type UserPreferencesContextType = {
   setCountInSec: (value: number) => void;
   setAccentId: (value: AccentId) => void;
   setPronoun: (value: Pronoun) => void;
+  setFrequencyWindowDays: (value: FrequencyWindow) => void;
 };
 
 const UserPreferencesContext = createContext<UserPreferencesContextType>({
@@ -95,6 +106,7 @@ const UserPreferencesContext = createContext<UserPreferencesContextType>({
   setCountInSec: () => {},
   setAccentId: () => {},
   setPronoun: () => {},
+  setFrequencyWindowDays: () => {},
 });
 
 const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -123,6 +135,7 @@ const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
           // Same guard: an unrecognised value must fall back rather than render
           // an icon with no silhouette and no colour.
           pronoun: PRONOUNS.includes(saved.pronoun) ? saved.pronoun : prev.pronoun,
+          frequencyWindowDays: parseFrequencyWindow(saved.frequencyWindowDays),
         }));
       }
     });
@@ -206,6 +219,17 @@ const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
     [persist],
   );
 
+  const setFrequencyWindowDays = useCallback(
+    (value: FrequencyWindow) => {
+      setPrefs((prev) => {
+        const next = { ...prev, frequencyWindowDays: value };
+        persist(next);
+        return next;
+      });
+    },
+    [persist],
+  );
+
   const value = useMemo(
     () => ({
       prefs,
@@ -215,6 +239,7 @@ const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
       setCountInSec,
       setAccentId,
       setPronoun,
+      setFrequencyWindowDays,
     }),
     [
       prefs,
@@ -224,6 +249,7 @@ const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
       setCountInSec,
       setAccentId,
       setPronoun,
+      setFrequencyWindowDays,
     ],
   );
 
