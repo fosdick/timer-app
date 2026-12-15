@@ -24,20 +24,20 @@ describe("Sadhana starter cards", () => {
     expect(sadhanaDetail(c)).toBe("Yoga · 30 s holds · two 5 s pauses");
   });
 
-  it("Ujjayi Flow: Cacao's timing, no cue sounds, paced by the ocean breath", () => {
+  it("Ujjayi Flow: 10 s holds straight on, no pauses or cue sounds, paced by the ocean breath", () => {
     const c = card("ujjayi-flow");
     expect(c.tab).toBe("yoga");
     if (c.tab !== "yoga") return;
     expect(c.yoga).toEqual({
-      holdSec: 30,
-      transitionPauseMs: 5000,
-      halfMarkPauseMs: 5000,
-      halfMarkEnabled: true,
+      holdSec: 10,
+      transitionPauseMs: 0,
+      halfMarkPauseMs: 0,
+      halfMarkEnabled: false,
       transitionSound: "none",
       halfMarkSound: "none",
       breathSound: "ocean-breath",
     });
-    expect(sadhanaDetail(c)).toBe("Yoga · 30 s holds · two 5 s pauses · Ocean breath");
+    expect(sadhanaDetail(c)).toBe("Yoga · 10 s holds · no pauses · Ocean breath");
   });
 
   it("Vagus Tone Reset: a 6-minute Vagus sit", () => {

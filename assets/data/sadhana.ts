@@ -75,13 +75,14 @@ export const STARTER_SADHANA: readonly SadhanaCard[] = [
     id: "ujjayi-flow",
     name: "Ujjayi Flow",
     tab: "yoga",
-    // Cacao's timing, paced by the ocean breath (5 in, 5 out) instead of cues:
-    // the sound guides the breath, the timer is visual, no transition sounds.
+    // Paced by the ocean breath (5 in, 5 out): the sound guides the breath and
+    // the timer is visual. 10 s holds, one breath each, run straight on: no
+    // transition pause, no half mark, no cue sounds. (User, 2026-12-15.)
     yoga: {
-      holdSec: 30,
-      transitionPauseMs: 5000,
-      halfMarkPauseMs: 5000,
-      halfMarkEnabled: true,
+      holdSec: 10,
+      transitionPauseMs: 0,
+      halfMarkPauseMs: 0,
+      halfMarkEnabled: false,
       transitionSound: "none",
       halfMarkSound: "none",
       breathSound: "ocean-breath",
@@ -113,6 +114,10 @@ export function sadhanaDetail(card: SadhanaCard): string {
     case "yoga": {
       const y = card.yoga;
       const pause = `${y.transitionPauseMs / 1000} s`;
+      if (y.transitionPauseMs === 0 && !y.halfMarkEnabled) {
+        const b = y.breathSound && y.breathSound !== "none" ? ` · ${getYogaBreathSound(y.breathSound).label}` : "";
+        return `Yoga · ${y.holdSec} s holds · no pauses${b}`;
+      }
       const breath = y.breathSound && y.breathSound !== "none" ? ` · ${getYogaBreathSound(y.breathSound).label}` : "";
       return y.halfMarkEnabled && y.halfMarkPauseMs === y.transitionPauseMs
         ? `Yoga · ${y.holdSec} s holds · two ${pause} pauses${breath}`

@@ -4,9 +4,11 @@
  * Pure list logic (tested); storage and React live in
  * components/sadhana/sadhana-cards.tsx.
  *
- * - First run: the list starts as the starter cards (Cacao, Vagus Tone Reset,
- *   Nadi Shodhana). From then on they are ordinary cards that can be renamed
- *   or deleted like any other.
+ * - First run: the list starts as the starter cards. From then on they are
+ *   ordinary cards that can be renamed or deleted like any other.
+ * - A starter added in a later version (Ujjayi Flow) is added once to an
+ *   existing list, at the end. The list remembers which starters it has been
+ *   offered, so one you delete stays deleted.
  * - Save to Sadhana (the bookmark on each tab) adds the tab's current setup as
  *   a new card.
  * - Deleting a card removes its circle only. Practice history keeps the card's
@@ -21,7 +23,12 @@ export const MAX_CARDS = 60;
 export interface SadhanaList {
   v: 1;
   cards: SadhanaCard[];
+  /** Starter ids this list has been offered. Missing on lists from before. */
+  offered?: string[];
 }
+
+/** The starters every list saved before `offered` existed was given. */
+const FIRST_STARTERS = ["cacao", "vagus-tone-reset", "nadi-shodhana"];
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -55,13 +62,13 @@ export function isValidCard(c: unknown): c is SadhanaCard {
 
 /** The list as first seen: the starter cards. */
 export function starterList(): SadhanaList {
-  return { v: 1, cards: STARTER_SADHANA.map((c) => ({ ...c })) };
+  return { v: 1, cards: STARTER_SADHANA.map((c) => ({ ...c })), offered: STARTER_SADHANA.map((c) => c.id) };
 }
 
 /**
  * Whatever storage holds, as a list. Nothing stored yet means the starters;
  * a stored list (even an empty one: everything deleted) is kept as is, minus
- * any card this version cannot read.
+ * any card this version cannot read, plus any starter it has not been offered.
  */
 export function parseSadhanaList(raw: unknown): SadhanaList {
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as SadhanaList).cards)) return starterList();
@@ -71,7 +78,16 @@ export function parseSadhanaList(raw: unknown): SadhanaList {
     seen.add(c.id);
     return true;
   });
-  return { v: 1, cards };
+  const stored = (raw as SadhanaList).offered;
+  const offered = new Set(
+    Array.isArray(stored) ? stored.filter((x): x is string => typeof x === "string") : FIRST_STARTERS,
+  );
+  for (const starter of STARTER_SADHANA) {
+    if (offered.has(starter.id)) continue;
+    offered.add(starter.id);
+    if (!seen.has(starter.id) && cards.length < MAX_CARDS) cards.push({ ...starter });
+  }
+  return { v: 1, cards, offered: [...offered] };
 }
 
 /** A name trimmed and capped, or null when there is nothing left of it. */
@@ -97,17 +113,17 @@ export function addCard(list: SadhanaList, card: NewCard, nowMs: number): { list
   const name = cleanName(card.name);
   if (!name || list.cards.length >= MAX_CARDS) return null;
   const saved = { ...card, name, id: newCardId(list, card.tab, nowMs) } as SadhanaCard;
-  return { list: { v: 1, cards: [...list.cards, saved] }, card: saved };
+  return { list: { ...list, cards: [...list.cards, saved] }, card: saved };
 }
 
 /** Rename a card. Unchanged when the id is unknown or the new name is empty. */
 export function renameCard(list: SadhanaList, id: string, name: string): SadhanaList {
   const n = cleanName(name);
   if (!n || !list.cards.some((c) => c.id === id)) return list;
-  return { v: 1, cards: list.cards.map((c) => (c.id === id ? { ...c, name: n } : c)) };
+  return { ...list, cards: list.cards.map((c) => (c.id === id ? { ...c, name: n } : c)) };
 }
 
 /** Remove a card. */
 export function removeCard(list: SadhanaList, id: string): SadhanaList {
-  return { v: 1, cards: list.cards.filter((c) => c.id !== id) };
+  return { ...list, cards: list.cards.filter((c) => c.id !== id) };
 }

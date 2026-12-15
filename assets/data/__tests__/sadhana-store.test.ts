@@ -16,17 +16,20 @@ const yoga = { holdSec: 45, transitionPauseMs: 3000, halfMarkPauseMs: 1000, half
 const box = { patternId: "box", inhale: 4, holdIn: 4, exhale: 4, holdOut: 4, rounds: 10 };
 
 describe("saved Sadhana cards", () => {
-  it("start as the three starter cards, until something is stored", () => {
+  const ALL = STARTER_SADHANA.map((c) => c.id);
+
+  it("start as the starter cards, until something is stored", () => {
     expect(parseSadhanaList(null).cards.map((c) => c.id)).toEqual(STARTER_SADHANA.map((c) => c.id));
     expect(parseSadhanaList("junk").cards).toHaveLength(STARTER_SADHANA.length);
     // Everything deleted is a real choice, not a reason to bring the starters back.
-    expect(parseSadhanaList({ v: 1, cards: [] }).cards).toEqual([]);
+    expect(parseSadhanaList({ v: 1, cards: [], offered: ALL }).cards).toEqual([]);
   });
 
   it("drops cards this version cannot launch, and duplicate ids", () => {
     const good = STARTER_SADHANA[0];
     const list = parseSadhanaList({
       v: 1,
+      offered: ALL,
       cards: [good, { ...good }, { id: "x", name: "X", tab: "hiit" }, { id: "y", name: "Y", tab: "yoga", yoga: {} }, null],
     });
     expect(list.cards).toEqual([good]);
@@ -80,5 +83,33 @@ describe("breath cards saved by length", () => {
     expect(sadhanaDetail(card(box))).toBe("Pranayama · 10 rounds · 4 in, 4 hold, 4 out, 4 hold");
     expect(sadhanaDetail(card({ ...box, totalSec: 420 }))).toBe("Pranayama · 7 min · 4 in, 4 hold, 4 out, 4 hold");
     expect(sadhanaDetail(card({ ...box, patternId: METRONOME.id, totalSec: 600 }))).toBe("Pranayama · Metronome · 10 min");
+  });
+});
+
+describe("starters added in a later version", () => {
+  const old = (ids: string[]) => ({ v: 1, cards: STARTER_SADHANA.filter((c) => ids.includes(c.id)) });
+
+  it("are added once, at the end, to a list saved before them", () => {
+    const list = parseSadhanaList(old(["cacao", "vagus-tone-reset", "nadi-shodhana"]));
+    expect(list.cards.map((c) => c.id)).toEqual(["cacao", "vagus-tone-reset", "nadi-shodhana", "ujjayi-flow"]);
+    expect(list.offered).toContain("ujjayi-flow");
+  });
+
+  it("stay deleted once offered", () => {
+    const first = parseSadhanaList(old(["cacao"]));
+    const without = removeCard(first, "ujjayi-flow");
+    const again = parseSadhanaList(JSON.parse(JSON.stringify(without)));
+    expect(again.cards.map((c) => c.id)).toEqual(["cacao"]);
+  });
+
+  it("do not bring back an old starter the user deleted", () => {
+    const list = parseSadhanaList(old(["cacao"]));
+    expect(list.cards.map((c) => c.id)).toEqual(["cacao", "ujjayi-flow"]);
+  });
+
+  it("are not duplicated, and a fresh list has them all", () => {
+    expect(starterList().offered).toEqual(STARTER_SADHANA.map((c) => c.id));
+    const fresh = parseSadhanaList(JSON.parse(JSON.stringify(starterList())));
+    expect(fresh.cards.map((c) => c.id)).toEqual(STARTER_SADHANA.map((c) => c.id));
   });
 });
