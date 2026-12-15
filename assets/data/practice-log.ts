@@ -239,3 +239,18 @@ export function recentSummary(log: PracticeLog, today: string, span = 14): { day
     totalSec: inSpan.reduce((sum, s) => sum + s.durationSec, 0),
   };
 }
+
+/**
+ * On how many of the last `span` days (today included) each My Sadhana card
+ * was practised, keyed by card id. Sizes the circles on the sphere.
+ */
+export function practiceDaysByCard(log: PracticeLog, today: string, span = 14): Record<string, number> {
+  const [ty, tm, td] = today.split("-").map(Number);
+  const first = localDateOf(new Date(ty, tm - 1, td - (span - 1)));
+  const days: Record<string, Set<string>> = {};
+  for (const s of log.sessions) {
+    if (!s.sadhanaId || s.localDate < first || s.localDate > today) continue;
+    (days[s.sadhanaId] ??= new Set()).add(s.localDate);
+  }
+  return Object.fromEntries(Object.entries(days).map(([id, d]) => [id, d.size]));
+}

@@ -1,12 +1,19 @@
 /**
- * My Sadhana — your daily practices, one press each.
+ * My Sadhana — your daily practices.
  *
- * Each card fades to its tab and starts that practice right away (see
- * sadhana-launch.tsx). For now the cards are the starters in
- * assets/data/sadhana.ts; saving your own is the next step.
+ * Shown as a turning sphere of circles (SadhanaSphere), sized by how many of
+ * the last 14 days each was practised. With VoiceOver on it is a plain list
+ * instead, since a screen reader cannot turn a globe. Either way a card fades
+ * to its tab and starts that practice right away (see sadhana-launch.tsx).
+ * For now the cards are the starters in assets/data/sadhana.ts; saving your
+ * own is the next step.
  */
-import { useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { localDateOf, practiceDaysByCard } from "@/assets/data/practice-log";
+import { loadPracticeLog } from "@/assets/utils/use-session-log";
+import { SadhanaSphere } from "./SadhanaSphere";
 import { STARTER_SADHANA, sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
 import { useYogaTheme } from "@/components/user-preferences-context";
@@ -17,6 +24,34 @@ export default function SadhanaScreen() {
   const styles = useMemo(() => makeStyles(t), [t]);
   const { typography } = useYogaTheme();
   const launch = useSadhanaLaunch();
+  const screenReader = useScreenReader();
+  const [days, setDays] = useState<Record<string, number>>({});
+
+  // Re-read the log each time the tab comes into view, so a practice just
+  // finished grows its circle.
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      loadPracticeLog().then((log) => {
+        if (live) setDays(practiceDaysByCard(log, localDateOf(new Date())));
+      });
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+
+  if (!screenReader) {
+    return (
+      <View style={styles.screen}>
+        <View style={styles.header}>
+          <Text style={[typography.h2, styles.title]}>My Sadhana</Text>
+          <Text style={styles.subtitle}>Your daily practice</Text>
+        </View>
+        <SadhanaSphere cards={STARTER_SADHANA} days={days} onBegin={launch} />
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -29,6 +64,16 @@ export default function SadhanaScreen() {
       </View>
     </ScrollView>
   );
+}
+
+function useScreenReader(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isScreenReaderEnabled().then(setOn);
+    const sub = AccessibilityInfo.addEventListener("screenReaderChanged", setOn);
+    return () => sub.remove();
+  }, []);
+  return on;
 }
 
 function Card({
@@ -60,6 +105,7 @@ function Card({
 const makeStyles = (t: BreathTheme) =>
   StyleSheet.create({
     screen: { flex: 1 },
+    header: { paddingTop: t.space.lg, paddingHorizontal: t.space.lg },
     content: {
       paddingHorizontal: t.space.lg,
       paddingTop: t.space.xl,

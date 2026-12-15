@@ -3,6 +3,7 @@ import {
   dayLabel,
   formatDuration,
   historyByDay,
+  practiceDaysByCard,
   recentSummary,
   bumpCount,
   closeSession,
@@ -155,5 +156,24 @@ describe("practice history helpers", () => {
       ],
     };
     expect(recentSummary(log, "2026-12-14")).toEqual({ days: 2, totalSec: 210 });
+  });
+
+  it("counts practice days per Sadhana card, once per day", () => {
+    const card = (localDate: string, localTime: string, sadhanaId?: string) => ({
+      ...rec(localDate, localTime, 60),
+      sadhanaId,
+    });
+    const log = {
+      v: 1 as const,
+      sessions: [
+        card("2026-11-30", "07:00", "cacao"), // outside the 14 days
+        card("2026-12-01", "07:00", "cacao"),
+        card("2026-12-14", "07:00", "cacao"),
+        card("2026-12-14", "19:00", "cacao"), // same day again
+        card("2026-12-10", "07:00", "nadi-shodhana"),
+        card("2026-12-10", "08:00"), // not from a card
+      ],
+    };
+    expect(practiceDaysByCard(log, "2026-12-14")).toEqual({ cacao: 2, "nadi-shodhana": 1 });
   });
 });
