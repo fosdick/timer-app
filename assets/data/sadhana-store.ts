@@ -14,7 +14,7 @@
  * - Deleting a card removes its circle only. Practice history keeps the card's
  *   name on its past sessions.
  */
-import { STARTER_SADHANA, type SadhanaCard } from "./sadhana";
+import { FORMER_STARTER_NAMES, STARTER_SADHANA, type SadhanaCard } from "./sadhana";
 
 export const SADHANA_CARDS_KEY = "sadhana_cards";
 export const MAX_NAME_LENGTH = 40;
@@ -43,7 +43,7 @@ export function isValidCard(c: unknown): c is SadhanaCard {
       const optStr = (v: unknown) => v === undefined || typeof v === "string";
       return !!y && isNum(y.holdSec) && isNum(y.transitionPauseMs) && isNum(y.halfMarkPauseMs) &&
         typeof y.halfMarkEnabled === "boolean" &&
-        optStr(y.transitionSound) && optStr(y.halfMarkSound) && optStr(y.breathSound);
+        optStr(y.transitionSound) && optStr(y.halfMarkSound) && optStr(y.breathSound) && optStr(y.paceId);
     }
     case "meditation": {
       const m = card.meditation as Record<string, unknown> | undefined;
@@ -58,6 +58,22 @@ export function isValidCard(c: unknown): c is SadhanaCard {
     default:
       return false;
   }
+}
+
+/**
+ * A stored starter brought up to date: a former name becomes the current one
+ * (Cacao → Hatha), and a yoga starter gets its pace link. Anything the user
+ * changed is left alone.
+ */
+function updateStarter(card: SadhanaCard): SadhanaCard {
+  const starter = STARTER_SADHANA.find((s) => s.id === card.id);
+  if (!starter || starter.tab !== card.tab) return card;
+  let next = card;
+  if (FORMER_STARTER_NAMES[card.id]?.includes(card.name)) next = { ...next, name: starter.name };
+  if (next.tab === "yoga" && starter.tab === "yoga" && starter.yoga.paceId && next.yoga.paceId === undefined) {
+    next = { ...next, yoga: { ...next.yoga, paceId: starter.yoga.paceId } };
+  }
+  return next;
 }
 
 /** The list as first seen: the starter cards. */
@@ -77,7 +93,7 @@ export function parseSadhanaList(raw: unknown): SadhanaList {
     if (!isValidCard(c) || seen.has(c.id)) return false;
     seen.add(c.id);
     return true;
-  });
+  }).map(updateStarter);
   const stored = (raw as SadhanaList).offered;
   const offered = new Set(
     Array.isArray(stored) ? stored.filter((x): x is string => typeof x === "string") : FIRST_STARTERS,

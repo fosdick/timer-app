@@ -61,6 +61,7 @@ import {
   addPace,
   deletePace,
   loadActivePaceId,
+  getPaceById,
   loadPaces,
   saveActivePaceId,
   updatePace,
@@ -801,6 +802,17 @@ export default function YogaView() {
     cancelHalfwayPauseAndStop();
     sessionLog.end(false); // a card always starts a fresh session
     sadhanaCardRef.current = { id: card.id, name: card.name };
+    // A card linked to a saved pace plays that pace and makes it active, so
+    // the title is the pace's name (Hatha, Vinyasa). If the pace has been
+    // deleted, the card's own settings are used, with no active pace.
+    const linked = getPaceById(paces, card.yoga.paceId);
+    if (linked) {
+      applyPaceValuesToState(linked);
+      setActivePaceId(linked.id);
+      saveActivePaceId(linked.id);
+      setSadhanaStart(true);
+      return;
+    }
     applyPaceValuesToState({
       name: card.name,
       initialTotalTime: card.yoga.holdSec,
@@ -1439,6 +1451,8 @@ export default function YogaView() {
             transitionSound,
             halfMarkSound,
             breathSound,
+            // Saved while a pace is active (any edit clears it): keep the link.
+            ...(activePaceId ? { paceId: activePaceId } : {}),
           },
         })}
       />

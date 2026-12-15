@@ -393,9 +393,11 @@ export function SadhanaSphere({
               {o.size > 50 ? (
                 <Text
                   style={[styles.name, { fontSize: fs, color: c.headerLiteShade }]}
-                  numberOfLines={2}
+                  // One word gets one line, so it shrinks to fit instead of
+                  // breaking mid-word ("Vinyas / a"); several words may wrap.
+                  numberOfLines={/\s/.test(card.name.trim()) ? 2 : 1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.75}
+                  minimumFontScale={0.6}
                 >
                   {card.name}
                 </Text>

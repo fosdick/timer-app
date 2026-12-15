@@ -113,3 +113,30 @@ describe("starters added in a later version", () => {
     expect(fresh.cards.map((c) => c.id)).toEqual(STARTER_SADHANA.map((c) => c.id));
   });
 });
+
+describe("renamed starters", () => {
+  const hatha = STARTER_SADHANA.find((c) => c.id === "cacao")!;
+  const vinyasa = STARTER_SADHANA.find((c) => c.id === "ujjayi-flow")!;
+  const asStored = (c: SadhanaCard, name: string) => {
+    if (c.tab !== "yoga") throw new Error("a yoga starter");
+    const { paceId: _drop, ...yoga } = c.yoga;
+    return { ...c, name, yoga };
+  };
+
+  it("take their new names and pace links on a list stored before", () => {
+    const list = parseSadhanaList({ v: 1, cards: [asStored(hatha, "Cacao"), asStored(vinyasa, "Ujjayi Flow")] });
+    expect(list.cards.map((c) => c.name)).toEqual(["Hatha", "Vinyasa"]);
+    const paces = list.cards.map((c) => (c.tab === "yoga" ? c.yoga.paceId : null));
+    expect(paces).toEqual(["pace_hatha", "pace_vinyasa"]);
+  });
+
+  it("keep a name the user chose", () => {
+    const list = parseSadhanaList({ v: 1, cards: [asStored(hatha, "Morning tea")] });
+    expect(list.cards[0].name).toBe("Morning tea");
+  });
+
+  it("are left alone once current", () => {
+    const fresh = starterList();
+    expect(parseSadhanaList(JSON.parse(JSON.stringify(fresh))).cards).toEqual(fresh.cards);
+  });
+});

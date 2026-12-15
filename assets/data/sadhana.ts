@@ -33,6 +33,12 @@ export interface YogaSetup {
   transitionSound?: YogaSoundId;
   halfMarkSound?: YogaSoundId;
   breathSound?: YogaBreathSoundId;
+  /**
+   * The saved pace this card plays. When that pace still exists, launching
+   * the card loads it and makes it the active pace (its name is the title);
+   * otherwise the card's own settings above are used.
+   */
+  paceId?: string;
 }
 
 export interface MeditationSetup {
@@ -60,20 +66,31 @@ export type SadhanaCard =
   | { id: string; name: string; tab: "meditation"; meditation: MeditationSetup }
   | { id: string; name: string; tab: "breath"; breath: BreathSetup };
 
+/**
+ * Starter names that were changed, by card id. A stored starter still wearing
+ * a former name gets the new one; one the user renamed keeps theirs.
+ */
+export const FORMER_STARTER_NAMES: Readonly<Record<string, readonly string[]>> = {
+  cacao: ["Cacao"],
+  "ujjayi-flow": ["Ujjayi Flow"],
+};
+
 /** Total fade: half to dark on the Sadhana tab, half back up on the practice. */
 export const SADHANA_FADE_MS = 2000;
 
 export const STARTER_SADHANA: readonly SadhanaCard[] = [
   {
+    // The id stays "cacao" (its first name) so its practice history and
+    // circle size carry over.
     id: "cacao",
-    name: "Cacao",
+    name: "Hatha",
     tab: "yoga",
     // 30 s holds with two equal 5 s pauses: between poses and at the half mark.
-    yoga: { holdSec: 30, transitionPauseMs: 5000, halfMarkPauseMs: 5000, halfMarkEnabled: true },
+    yoga: { holdSec: 30, transitionPauseMs: 5000, halfMarkPauseMs: 5000, halfMarkEnabled: true, paceId: "pace_hatha" },
   },
   {
     id: "ujjayi-flow",
-    name: "Ujjayi Flow",
+    name: "Vinyasa",
     tab: "yoga",
     // Paced by the ocean breath (5 in, 5 out): the sound guides the breath and
     // the timer is visual. 10 s holds, one breath each, run straight on: no
@@ -86,6 +103,7 @@ export const STARTER_SADHANA: readonly SadhanaCard[] = [
       transitionSound: "none",
       halfMarkSound: "none",
       breathSound: "ocean-breath",
+      paceId: "pace_vinyasa",
     },
   },
   {

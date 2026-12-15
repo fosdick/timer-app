@@ -11,20 +11,26 @@ import {
 const card = (id: string) => STARTER_SADHANA.find((c) => c.id === id) as SadhanaCard;
 
 describe("Sadhana starter cards", () => {
-  it("are Cacao, Ujjayi Flow, Vagus Tone Reset and Nadi Shodhana, in that order, with unique ids", () => {
-    expect(STARTER_SADHANA.map((c) => c.name)).toEqual(["Cacao", "Ujjayi Flow", "Vagus Tone Reset", "Nadi Shodhana"]);
+  it("are Hatha, Vinyasa, Vagus Tone Reset and Nadi Shodhana, in that order, with unique ids", () => {
+    expect(STARTER_SADHANA.map((c) => c.name)).toEqual(["Hatha", "Vinyasa", "Vagus Tone Reset", "Nadi Shodhana"]);
     expect(new Set(STARTER_SADHANA.map((c) => c.id)).size).toBe(STARTER_SADHANA.length);
   });
 
-  it("Cacao: yoga, 30 s holds with two equal 5 s pauses", () => {
+  it("Hatha (first named Cacao): yoga, 30 s holds with two equal 5 s pauses, linked to the Hatha pace", () => {
     const c = card("cacao");
     expect(c.tab).toBe("yoga");
     if (c.tab !== "yoga") return;
-    expect(c.yoga).toEqual({ holdSec: 30, transitionPauseMs: 5000, halfMarkPauseMs: 5000, halfMarkEnabled: true });
+    expect(c.yoga).toEqual({
+      holdSec: 30,
+      transitionPauseMs: 5000,
+      halfMarkPauseMs: 5000,
+      halfMarkEnabled: true,
+      paceId: "pace_hatha",
+    });
     expect(sadhanaDetail(c)).toBe("Yoga · 30 s holds · two 5 s pauses");
   });
 
-  it("Ujjayi Flow: 10 s holds straight on, no pauses or cue sounds, paced by the ocean breath", () => {
+  it("Vinyasa (first named Ujjayi Flow): 10 s holds straight on, ocean breath, linked to the Vinyasa pace", () => {
     const c = card("ujjayi-flow");
     expect(c.tab).toBe("yoga");
     if (c.tab !== "yoga") return;
@@ -36,6 +42,7 @@ describe("Sadhana starter cards", () => {
       transitionSound: "none",
       halfMarkSound: "none",
       breathSound: "ocean-breath",
+      paceId: "pace_vinyasa",
     });
     expect(sadhanaDetail(c)).toBe("Yoga · 10 s holds · no pauses · Ocean breath");
   });

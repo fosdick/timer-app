@@ -8,6 +8,9 @@
  *
  * Persistence model:
  *   - Paces themselves are stored as a JSON array at PACES_KEY.
+ *   - Two default paces, Hatha and Vinyasa, are added once (the ids offered
+ *     are kept at PACES_OFFERED_KEY), so deleting one keeps it deleted. They
+ *     are the paces behind the Hatha and Vinyasa circles on Sadhana.
  *   - The currently-loaded pace id is stored at ACTIVE_PACE_ID_KEY so the
  *     yoga screen can restore it on launch. Cleared when the active pace
  *     is deleted (or set to null explicitly).
@@ -59,6 +62,62 @@ export const DEFAULT_PACE_SETTINGS: Omit<TimerPaceInput, "name"> = {
 };
 
 // Simple time-based id, no UUID dep needed
+const PACES_OFFERED_KEY = "yoga_paces_offered";
+
+/**
+ * The default paces (user, 2026-12-15). Hatha: 30 s holds with two 5 s pauses
+ * and the usual cues. Vinyasa: 10 s holds straight on, paced by the ocean
+ * breath, with no pauses or cue sounds.
+ */
+export const DEFAULT_PACES: readonly TimerPace[] = [
+  {
+    id: "pace_hatha",
+    name: "Hatha",
+    initialTotalTime: 30,
+    transitionPauseMs: 5000,
+    transitionSound: "swoosh",
+    halfMarkPauseMs: 5000,
+    halfMarkSound: "sticks",
+    halfMarkEnabled: true,
+    breathSound: "none",
+    createdAt: 0,
+  },
+  {
+    id: "pace_vinyasa",
+    name: "Vinyasa",
+    initialTotalTime: 10,
+    transitionPauseMs: 0,
+    transitionSound: "none",
+    halfMarkPauseMs: 0,
+    halfMarkSound: "none",
+    halfMarkEnabled: false,
+    breathSound: "ocean-breath",
+    createdAt: 0,
+  },
+];
+
+/**
+ * The stored paces plus any default not yet offered, added at the end (the
+ * list is newest first). A default already there, by id or by name, is
+ * only marked offered.
+ */
+export function withDefaultPaces(
+  paces: TimerPace[],
+  offered: string[] | null,
+): { paces: TimerPace[]; offered: string[]; changed: boolean } {
+  const seen = new Set(offered ?? []);
+  const next = [...paces];
+  let changed = false;
+  for (const d of DEFAULT_PACES) {
+    if (seen.has(d.id)) continue;
+    seen.add(d.id);
+    changed = true;
+    const there = next.some((p) => p.id === d.id || p.name.trim().toLowerCase() === d.name.toLowerCase());
+    if (!there) next.push({ ...d });
+  }
+  return { paces: next, offered: [...seen], changed };
+}
+
 const generateId = (): string =>
   `pace_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
 
@@ -66,10 +125,22 @@ const generateId = (): string =>
 
 export const loadPaces = async (): Promise<TimerPace[]> => {
   try {
-    const raw = await AsyncStorage.getItem(PACES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as TimerPace[]) : [];
+    const [raw, rawOffered] = await Promise.all([
+      AsyncStorage.getItem(PACES_KEY),
+      AsyncStorage.getItem(PACES_OFFERED_KEY),
+    ]);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const stored = Array.isArray(parsed) ? (parsed as TimerPace[]) : [];
+    const offeredParsed = rawOffered ? JSON.parse(rawOffered) : null;
+    const offered = Array.isArray(offeredParsed) ? offeredParsed.filter((x): x is string => typeof x === "string") : null;
+    const result = withDefaultPaces(stored, offered);
+    if (result.changed) {
+      await Promise.all([
+        AsyncStorage.setItem(PACES_KEY, JSON.stringify(result.paces)),
+        AsyncStorage.setItem(PACES_OFFERED_KEY, JSON.stringify(result.offered)),
+      ]).catch(() => {});
+    }
+    return result.paces;
   } catch {
     return [];
   }
