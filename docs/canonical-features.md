@@ -132,6 +132,39 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   Verified on device 2026-08-26 (iPhone 17 Pro Max, iPad Pro 13"): absent when idle, present
   during count-in and while running.
 
+### 9. My Sadhana is a sphere, and circle size is frequency
+- My Sadhana shows the practices as circles on a turning sphere, NOT as a list. Drag turns it;
+  circles swell near the centre and can bleed off the screen edges.
+- A circle's size comes from **how often** that practice is done: a frequency measure, NOT
+  minutes or total time. Today: distinct days practised within a recent window. The window
+  length (14 days) is NOT canon; it is meant to be a user preference.
+- **Open, 2026-12-14:** the 14-day window is still hard-coded (`SPAN_DAYS` in
+  `components/sadhana/SadhanaSphere.tsx`). Making it a User Preferences setting has not been
+  built yet.
+- Provenance: user, 2026-12-14. The idea: "not a list, circles... orbits the center, drags on
+  touch and gets bigger near the center... popular circles stay larger." Days over minutes: "let's
+  go with days, not minutes." Ratified the same day with an edit: the 14 days is "a preference
+  setting. size is based on some concept of frequency."
+- Guard: **contract test** (`assets/utils/__tests__/sphere.test.ts`: `baseSize` grows with days;
+  `assets/data/__tests__/practice-log.test.ts`: `practiceDaysByCard` counts days, not
+  sessions or minutes) + manifest for the sphere itself.
+
+### 10. Tap a circle to bring it forward; tap the centre circle to begin
+- Tapping a circle glides it to the centre. Tapping the circle at the centre starts that
+  practice (fade to its tab, then it starts as if set up by hand). A drag is never a tap.
+- Provenance: user, 2026-12-14, ratifying Claude's nomination "tap a circle to bring it to the
+  centre; tap the centre circle to begin."
+- Guard: **contract test** (`assets/utils/__tests__/sphere.test.ts`: `hitTest` and the
+  centred flag) + manifest for the wiring in `SadhanaSphere.tsx`.
+
+### 11. VoiceOver gets a plain list instead of the sphere
+- With VoiceOver (a screen reader) on, My Sadhana shows the cards as a plain list, each one a
+  button that begins it, because a screen reader cannot turn a globe.
+- Provenance: user, 2026-12-14, ratifying Claude's nomination "VoiceOver gets a plain list
+  instead of the sphere."
+- Guard: manifest (release audit): `useScreenReader` branch in
+  `components/sadhana/SadhanaScreen.tsx`.
+
 ---
 
 ## Nominees — observed by Claude, NOT yet ratified
