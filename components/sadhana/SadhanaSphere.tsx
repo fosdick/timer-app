@@ -3,8 +3,9 @@
  *
  * - Drag to turn it; it keeps spinning briefly when let go, then drifts.
  * - Tap a circle to glide it to the centre; tap the centre circle to begin.
- * - Press and hold a circle to lift it out of the globe; drop it on the pencil
- *   (top right) to rename or delete it. Dropped anywhere else, it goes back.
+ * - Drag the pencil (top right) onto a circle to rename or delete it. The
+ *   pencil rides a little above the finger so the circle under it stays in
+ *   view, and the circle it is over lights up. The globe holds still meanwhile.
  * - A few cards sit together on the front of the globe; if the drift turns
  *   them all away, the nearest glides back so the screen is never empty.
  * - Circles swell near the centre and shrink and fade towards the far side,
@@ -24,7 +25,6 @@ import {
   AppState,
   type LayoutChangeEvent,
   PanResponder,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -54,11 +54,10 @@ import { useBreathTheme } from "@/components/breath/breath-theme";
 const DRAG_SLOP = 10; // pt from where the finger went down before a touch counts as a drag
 const MAX_SPIN = 6; // rad/s: the fastest a fling can turn the globe
 const HOLD_MS = 8000; // after a circle glides to the centre, the drift waits this long
-const LIFT_MS = 450; // press and hold this long on a circle to lift it
 const DRIFT = [0.07, 0.018] as const; // rad/s, sideways and up/down
-// The pencil: its centre in stage coordinates (from the top-right corner), and
-// how near a lifted circle's centre must come for a drop to count.
-const PENCIL = { right: 40, top: 32, size: 48, reach: 64 };
+// The pencil: its resting centre in stage coordinates (from the top-right
+// corner), its size, and how far above the finger it rides while dragged.
+const PENCIL = { right: 40, top: 32, size: 48, lift: 44 };
 
 interface Touch {
   x: number;
@@ -67,8 +66,14 @@ interface Touch {
   ly: number;
   lt: number;
   dragging: boolean;
-  /** Set once the hold has lifted a circle: which one, and where the finger is. */
-  lifted: { index: number; x: number; y: number } | null;
+}
+
+/** The pencil while it is being dragged: where it is drawn, and the circle under it. */
+interface Pen {
+  x: number;
+  y: number;
+  moved: boolean;
+  target: number | null;
 }
 
 export function SadhanaSphere({
@@ -108,7 +113,7 @@ export function SadhanaSphere({
   const focus = useRef<number | null>(null);
   const touched = useRef(false);
   const touch = useRef<Touch | null>(null);
-  const liftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pen = useRef<Pen | null>(null);
   const holdUntil = useRef(0);
   const raf = useRef<number | null>(null);
   const last = useRef(0);
@@ -130,8 +135,8 @@ export function SadhanaSphere({
     const dt = Math.min(0.05, (now - last.current) / 1000);
     last.current = now;
     let moving = true;
-    if (touch.current) {
-      // the finger is turning it, or holding / carrying a circle: no motion of its own
+    if (touch.current || pen.current) {
+      // the finger is turning it, or carrying the pencil: no motion of its own
     } else if (focus.current !== null && focus.current < pts.length) {
       const g = glideStep(R.current, pts[focus.current], reduceRef.current ? 1 : dt);
       R.current = g.R;
@@ -219,16 +224,6 @@ export function SadhanaSphere({
   }, [cards.length, run]);
 
   // ── touch ───────────────────────────────────────────────────────────────
-  const pencilAt = (w: number) => ({ x: w - PENCIL.right, y: PENCIL.top });
-  const overPencil = (x: number, y: number) => {
-    const p = pencilAt(latest.current.stage.cx * 2);
-    return Math.hypot(x - p.x, y - p.y) < PENCIL.reach;
-  };
-  const clearLiftTimer = () => {
-    if (liftTimer.current) clearTimeout(liftTimer.current);
-    liftTimer.current = null;
-  };
-
   const responder = useMemo(
     () =>
       PanResponder.create({
@@ -238,20 +233,8 @@ export function SadhanaSphere({
         onPanResponderGrant: (e) => {
           touched.current = true;
           const { locationX: x, locationY: y } = e.nativeEvent;
-          touch.current = { x, y, lx: 0, ly: 0, lt: performance.now(), dragging: false, lifted: null };
+          touch.current = { x, y, lx: 0, ly: 0, lt: performance.now(), dragging: false };
           vel.current = [0, 0];
-          clearLiftTimer();
-          // Held still on a circle long enough: lift it.
-          liftTimer.current = setTimeout(() => {
-            const t = touch.current;
-            if (!t || t.dragging) return;
-            const { points: pts, bases: bs, stage: st } = latest.current;
-            const hit = hitTest(layoutOrbs(R.current, pts, bs, st), t.x, t.y);
-            if (hit === null) return;
-            focus.current = null;
-            t.lifted = { index: hit, x: t.x + t.lx, y: t.y + t.ly };
-            redraw();
-          }, LIFT_MS);
           run();
         },
         onPanResponderMove: (_e, g) => {
@@ -262,17 +245,9 @@ export function SadhanaSphere({
           const now = performance.now();
           t.lx = g.dx;
           t.ly = g.dy;
-          if (t.lifted) {
-            // Carrying a circle: it follows the finger; the globe stays put.
-            t.lifted = { ...t.lifted, x: t.x + g.dx, y: t.y + g.dy };
-            t.lt = now;
-            redraw();
-            return;
-          }
           // A tap wobbles a few points; only a real move away from the start is a drag.
           if (!t.dragging && Math.hypot(g.dx, g.dy) > DRAG_SLOP) {
             t.dragging = true;
-            clearLiftTimer();
             focus.current = null;
             holdUntil.current = 0;
           }
@@ -290,19 +265,10 @@ export function SadhanaSphere({
           t.lt = now;
         },
         onPanResponderRelease: () => {
-          clearLiftTimer();
           const t = touch.current;
           touch.current = null;
           if (!t) return;
-          const { cards: cs, points: pts, bases: bs, stage: st, onBegin: begin, onEdit: edit } = latest.current;
-          if (t.lifted) {
-            const card = cs[t.lifted.index];
-            const dropped = overPencil(t.lifted.x, t.lifted.y);
-            redraw();
-            run();
-            if (dropped && card) edit(card);
-            return;
-          }
+          const { cards: cs, points: pts, bases: bs, stage: st, onBegin: begin } = latest.current;
           if (t.dragging) {
             // Held still before letting go: no fling.
             if (performance.now() - t.lt > 80) vel.current = [0, 0];
@@ -320,35 +286,73 @@ export function SadhanaSphere({
           run();
         },
         onPanResponderTerminate: () => {
-          clearLiftTimer();
           touch.current = null;
+          run();
+        },
+      }),
+    [run],
+  );
+
+  // ── the pencil: drag it onto a circle to edit that circle ───────────────
+  const penHome = () => ({ x: latest.current.stage.cx * 2 - PENCIL.right, y: PENCIL.top });
+  const penResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          touched.current = true;
+          vel.current = [0, 0];
+          focus.current = null;
+          const h = penHome();
+          pen.current = { x: h.x, y: h.y, moved: false, target: null };
+          redraw();
+        },
+        onPanResponderMove: (_e, g) => {
+          const p = pen.current;
+          if (!p) return;
+          if (!p.moved && Math.hypot(g.dx, g.dy) > DRAG_SLOP) p.moved = true;
+          const h = penHome();
+          // Drawn above the finger, so the circle it points at is not hidden.
+          p.x = h.x + g.dx;
+          p.y = h.y + g.dy - (p.moved ? PENCIL.lift : 0);
+          const { points: pts, bases: bs, stage: st } = latest.current;
+          p.target = p.moved ? hitTest(layoutOrbs(R.current, pts, bs, st), p.x, p.y) : null;
+          redraw();
+        },
+        onPanResponderRelease: () => {
+          const p = pen.current;
+          pen.current = null;
+          redraw();
+          run();
+          if (!p) return;
+          if (!p.moved) {
+            Alert.alert("Edit a practice", "Drag the pencil onto a circle to rename or delete it.");
+            return;
+          }
+          const card = p.target !== null ? latest.current.cards[p.target] : undefined;
+          if (card) latest.current.onEdit(card);
+        },
+        onPanResponderTerminate: () => {
+          pen.current = null;
           redraw();
           run();
         },
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads everything through refs
     [run, redraw],
   );
-  useEffect(() => clearLiftTimer, []);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setBox({ w: width, h: height });
   };
 
-  const lifted = touch.current?.lifted ?? null;
-  const hovering = !!lifted && overPencil(lifted.x, lifted.y);
-  let orbs = box.w > 0 ? layoutOrbs(R.current, points, bases, stage) : [];
-  if (lifted) {
-    // The lifted circle follows the finger, full strength, a little larger, on top.
-    const o = orbs.find((x) => x.index === lifted.index);
-    if (o) {
-      orbs = [
-        ...orbs.filter((x) => x !== o),
-        { ...o, x: lifted.x, y: lifted.y, size: Math.max(90 * stage.scale, o.size) * 1.12, opacity: 1, centred: false },
-      ];
-    }
-  }
+  const penNow = pen.current;
+  const target = penNow?.target ?? null;
+  const orbs = box.w > 0 ? layoutOrbs(R.current, points, bases, stage) : [];
+  const home = { x: box.w - PENCIL.right, y: PENCIL.top };
+  const penAt = penNow ? { x: penNow.x, y: penNow.y } : home;
 
   return (
     <View style={styles.wrap}>
@@ -362,7 +366,7 @@ export function SadhanaSphere({
           const card = cards[o.index];
           if (!card) return null;
           const n = days[card.id] ?? 0;
-          const isLifted = lifted?.index === o.index;
+          const isTarget = target === o.index;
           const fs = Math.max(10, Math.min(18, o.size * 0.13));
           return (
             <View
@@ -377,12 +381,12 @@ export function SadhanaSphere({
                   width: o.size,
                   height: o.size,
                   borderRadius: o.size / 2,
-                  borderWidth: o.centred || isLifted ? 3 : 2,
-                  borderColor: o.centred || isLifted ? accent.bright : accent.mid,
+                  borderWidth: o.centred || isTarget ? 3 : 2,
+                  borderColor: o.centred || isTarget ? accent.bright : accent.mid,
                   backgroundColor: accent.trackOff,
-                  opacity: o.opacity,
+                  opacity: isTarget ? 1 : o.opacity,
                   shadowColor: accent.bright,
-                  shadowOpacity: o.centred ? 0.45 : isLifted ? 0.6 : 0,
+                  shadowOpacity: o.centred ? 0.45 : isTarget ? 0.6 : 0,
                 },
               ]}
             >
@@ -404,8 +408,8 @@ export function SadhanaSphere({
                   ]}
                   numberOfLines={1}
                 >
-                  {isLifted
-                    ? "Drop on the pencil to edit"
+                  {isTarget
+                    ? "Let go to edit"
                     : o.centred
                       ? "Tap to begin"
                       : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`}
@@ -416,38 +420,39 @@ export function SadhanaSphere({
         })}
       </View>
 
-      {/* The edit target. Outside the stage, so tapping it is a plain button press. */}
+      {/* The pencil. Outside the stage, with its own touch handling: drag it onto a circle. */}
       {cards.length > 0 ? (
-        <Pressable
-          testID="sadhana-edit-target"
+        <View
+          testID="sadhana-edit-pencil"
+          accessible
           accessibilityRole="button"
           accessibilityLabel="Edit a practice"
-          accessibilityHint="Hold a circle, then drag it here to rename or delete it"
-          onPress={() =>
-            Alert.alert("Edit a practice", "Press and hold a circle, then drag it onto the pencil to rename or delete it.")
-          }
+          accessibilityHint="Drag the pencil onto a circle to rename or delete it"
+          {...penResponder.panHandlers}
           style={[
             styles.pencil,
             {
-              right: PENCIL.right - PENCIL.size / 2,
-              top: PENCIL.top - PENCIL.size / 2,
+              left: penAt.x - PENCIL.size / 2,
+              top: penAt.y - PENCIL.size / 2,
               width: PENCIL.size,
               height: PENCIL.size,
               borderRadius: PENCIL.size / 2,
-              borderColor: hovering ? accent.bright : lifted ? accent.mid : "transparent",
-              backgroundColor: hovering ? accent.trackOff : "transparent",
-              transform: [{ scale: hovering ? 1.25 : lifted ? 1.1 : 1 }],
+              borderColor: target !== null ? accent.bright : penNow ? accent.mid : "transparent",
+              backgroundColor: penNow ? accent.trackOff : "transparent",
+              transform: [{ scale: penNow?.moved ? 1.15 : 1 }],
             },
           ]}
         >
-          <PencilSvg color={hovering || lifted ? accent.bright : accent.muted} />
-        </Pressable>
+          <PencilSvg color={penNow ? accent.bright : accent.muted} />
+        </View>
       ) : null}
 
       <Text style={[styles.hint, { color: bt.label }]}>
-        {lifted
-          ? "Drop on the pencil to rename or delete"
-          : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · hold to edit"}
+        {penNow?.moved
+          ? target !== null
+            ? `Let go to edit ${cards[target]?.name ?? ""}`
+            : "Move the pencil onto a circle"
+          : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · drag the pencil onto a circle to edit"}
       </Text>
     </View>
   );
