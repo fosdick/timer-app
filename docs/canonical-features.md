@@ -165,6 +165,30 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
 - Guard: manifest (release audit): `useScreenReader` branch in
   `components/sadhana/SadhanaScreen.tsx`.
 
+### 12. Any tab's setup can be saved to My Sadhana as a new circle
+- A bookmark at the top right of Pranayama, Yoga and Meditation saves that tab's current setup
+  as a new My Sadhana card, which becomes a new circle on the sphere. It asks for a name first,
+  pre-filled. Hidden during a session.
+- Provenance: user, 2026-12-14: "add a button to 'save to sadhana' to each tab that saves the
+  current state to the sadhana as a new circle." Bookmark placement: "bookmark icon is a good
+  idea." Ratified 2026-12-15: "works now, add those two to canonical."
+- Guard: **contract test** (`assets/data/__tests__/sadhana-store.test.ts`: saving, ids, names)
+  + manifest for the bookmark wiring in each tab (`SaveToSadhanaButton`).
+
+### 13. Drag the pencil onto a circle to rename or delete it
+- The pencil at the top right of My Sadhana is dragged ONTO a circle; letting go over it opens
+  Rename / Delete. Delete asks first; the card's past sessions stay in the practice history.
+- This is the pencil moving to the circle, NOT the circle moving to the pencil: the first build
+  had it the other way round, and it did not work on the phone. Changed at the user's request,
+  2026-12-14: "how about reverse it, so the user drags the pencil to the circle and then the edit
+  box pops up."
+- Provenance: user, 2026-12-14: "add a pencil edit icon in the top right... an edit dialog is
+  displayed. include delete option." Ratified 2026-12-15: "works now, add those two to canonical."
+- Guard: **contract test** (`assets/utils/__tests__/sphere.test.ts`: `hitTest` picks the circle
+  under the pencil; `assets/data/__tests__/sadhana-store.test.ts`: rename and delete) + manifest
+  for the gesture in `components/sadhana/SadhanaSphere.tsx`. VoiceOver users get Rename and
+  Delete as actions on each list row (see entry 11).
+
 ---
 
 ## Nominees — observed by Claude, NOT yet ratified
