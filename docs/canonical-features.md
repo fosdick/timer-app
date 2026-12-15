@@ -242,3 +242,36 @@ Promote with the user's words, or strike.
   defaulting to the 1:4:2:3 ratio (4/16/8/12). (Nominated at its go moment, 2026-06-12 —
   user words on file: "this style requires all four box... the default should be the ratio
   of 1:4:2:3"; awaiting explicit ratification.)
+
+### 14. Yoga has a breath sound that cues the breath; the timer stays visual
+- Yoga's Timer Settings has a Breath Sound. "Ocean breath" is a continuous sound for ujjayi breathing:
+  it swells as you breathe in (5 s) and falls back as you breathe out (5 s), for the whole session
+  (running, half-mark pause, transition). The sound cues the breath; the remaining timer is visual
+  only. With a breath sound on, Stop rings the end bell.
+- The sound is the meditative ocean as a shaped loop, chosen by ear in Sound Lab's Breath Swell tab
+  and rendered there as one breath plus the 1 s the app's crossfaded loop needs, so it repeats every
+  10 s exactly. Do NOT swap it for a plain loop or an in-app volume ramp: the brightening on the
+  inhale is part of the sound chosen.
+- Provenance: user, 2026-12-15: "the new setting is a sound to direct the breath. breathing in and
+  out with the continuous ambient sound"; "shaped loop with meditative ocean feels right, 5 in 5 out
+  with the defaults"; "keep the current remaining timer. the sound cues breath, the timer is
+  visual"; "bell when I press stop". Ratified 2026-12-15: "yes, add those to canonical".
+- Guard: **contract test** (`assets/data/__tests__/yoga-breath-sounds.test.ts`: the catalog, default
+  none, safe parsing) + manifest for the playback and the Stop bell in `components/yoga-view.tsx`
+  (`useAmbience(... isRunning || isAutoTimerPaused || isInTransition)`, end bell when `breathSound`).
+
+### 15. Hatha and Vinyasa are the default yoga paces; each Sadhana circle plays its pace
+- Two default paces, added once to the Paces list (a deleted one stays deleted):
+  **Hatha**: 30 s holds, 5 s transition and half-mark pauses, the usual cues.
+  **Vinyasa**: 10 s holds, no transition pause, half mark off, no cue sounds, Ocean breath.
+- The Sadhana circles of the same names (formerly Cacao and Ujjayi Flow) play those paces: launching
+  one loads its pace and makes it active, so the Yoga title is the pace's name, not "Pace".
+- Provenance: user, 2026-12-15: "for yoga the named circles from the sadhana tab should match to a
+  pace"; "Cacao and Ujjayi for yoga can be made as default paces. however Let's rename Cacao to Hatha
+  and Ujjayi to Vinyasa and update the circles with these names as well"; Vinyasa's timing:
+  "tranistions are zero with no sound, half mark is off and the timer is set to 10sec". Ratified
+  2026-12-15: "yes, add those to canonical".
+- Guard: **contract test** (`assets/data/__tests__/yoga-paces.test.ts`: the defaults' settings, added
+  once, stay deleted, and match the circles that play them; `assets/data/__tests__/sadhana.test.ts`:
+  the starters' names and pace links) + manifest for the launch in `components/yoga-view.tsx`
+  (`getPaceById(paces, card.yoga.paceId)`).
