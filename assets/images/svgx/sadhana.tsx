@@ -2,7 +2,7 @@ import * as React from "react";
 import Svg, { Path, SvgProps } from "react-native-svg";
 
 /**
- * Tab icon for My Sadhana: a cup with rising steam. The practice the app serves
+ * Tab icon for Sadhana: a cup with rising steam. The practice the app serves
  * is unhurried and seated, with tea, coffee or cacao at hand
  * (docs/product-direction.md), so the home of your daily practices is a cup.
  * Line-drawn at the same stroke weight as the other tab icons.

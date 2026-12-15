@@ -1,5 +1,5 @@
 /**
- * Your saved My Sadhana cards: the circles on the sphere.
+ * Your saved Sadhana cards: the circles on the sphere.
  *
  * Pure list logic (tested); storage and React live in
  * components/sadhana/sadhana-cards.tsx.

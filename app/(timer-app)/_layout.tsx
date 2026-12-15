@@ -74,7 +74,7 @@ export default function TabLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: "My Sadhana",
+            title: "Sadhana",
             tabBarButtonTestID: "tab-sadhana",
             tabBarIcon: ({ color }) => <SadhanaSvg color={color} />,
           }}

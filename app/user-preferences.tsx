@@ -194,7 +194,7 @@ function PronounRow({
 }
 
 /**
- * How far back "how often" looks. Sizes the circles on the My Sadhana sphere
+ * How far back "how often" looks. Sizes the circles on the Sadhana sphere
  * (practice days within this window) and sets the span of the history summary.
  * Same chip idiom as Colour and Pronoun.
  */
@@ -240,7 +240,7 @@ function FrequencyWindowRow({
         })}
       </View>
       <Text style={[styles.windowNote, { color: bt.muted }]}>
-        Sizes the circles on My Sadhana by how many days you practised each.
+        Sizes the circles on Sadhana by how many days you practised each.
       </Text>
     </View>
   );

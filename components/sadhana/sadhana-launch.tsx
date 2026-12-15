@@ -1,5 +1,5 @@
 /**
- * Launching a Sadhana card from the My Sadhana tab.
+ * Launching a Sadhana card from the Sadhana tab.
  *
  * `launch(card)` fades the tabs to the background colour (first half of
  * SADHANA_FADE_MS), switches to the card's tab underneath, then fades back in

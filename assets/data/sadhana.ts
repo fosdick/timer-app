@@ -1,5 +1,5 @@
 /**
- * My Sadhana — one-press daily practices.
+ * Sadhana — one-press daily practices.
  *
  * A Sadhana card is a named snapshot of ONE tab's settings. Pressing it fades
  * to that tab (SADHANA_FADE_MS), applies the settings, and starts the session

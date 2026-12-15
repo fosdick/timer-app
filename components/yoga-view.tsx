@@ -208,12 +208,12 @@ export default function YogaView() {
 
   // When true the save effect is allowed to run — flips after the initial load
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-  // The paces and the saved flow restore asynchronously too; a My Sadhana card
+  // The paces and the saved flow restore asynchronously too; a Sadhana card
   // waits for all three so a late restore cannot overwrite it.
   const [pacesLoaded, setPacesLoaded] = useState(false);
   const [flowLoaded, setFlowLoaded] = useState(false);
   const [sadhanaStart, setSadhanaStart] = useState(false);
-  // The My Sadhana card behind the next session, handed to the log when it opens.
+  // The Sadhana card behind the next session, handed to the log when it opens.
   const sadhanaCardRef = useRef<{ id: string; name: string } | null>(null);
 
   // Helper to scale duration by multiplier (minimum 1 second)
@@ -738,7 +738,7 @@ export default function YogaView() {
     setShowPaceList(false);
   };
 
-  // My Sadhana: load the card's timing like choosing a pace, then start (with
+  // Sadhana: load the card's timing like choosing a pace, then start (with
   // the start bell, as a fresh Start does). Like any pace choice it becomes the
   // tab's current settings; no saved pace is marked active.
   // Practice log: Start → Stop is a pause (state is kept), so a yoga session runs

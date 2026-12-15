@@ -1,5 +1,5 @@
 /**
- * The My Sadhana sphere: practices as circles on a slowly turning globe.
+ * The Sadhana sphere: practices as circles on a slowly turning globe.
  *
  * Pure geometry, no React. The screen keeps a rotation matrix `R`, turns it
  * by drag, momentum, drift or a glide-to-centre, and calls `layoutOrbs` each

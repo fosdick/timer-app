@@ -19,7 +19,7 @@
  * - accentId: which colour accent the app uses. Accent-only theming — the ramp in
  *   assets/theme/accent.ts changes, the dark ground and neutrals never do. Green is
  *   the brand (the logo is green) and is the default.
- * - frequencyWindowDays: how far back "how often" looks. The My Sadhana sphere
+ * - frequencyWindowDays: how far back "how often" looks. The Sadhana sphere
  *   sizes circles by practice days within it, and the practice history summary
  *   counts over it. Default 2 weeks.
  */

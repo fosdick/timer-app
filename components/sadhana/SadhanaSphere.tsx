@@ -1,5 +1,5 @@
 /**
- * My Sadhana as a sphere: each card is a circle on a slowly turning globe.
+ * Sadhana as a sphere: each card is a circle on a slowly turning globe.
  *
  * - Drag to turn it; it keeps spinning briefly when let go, then drifts.
  * - Tap a circle to glide it to the centre; tap the centre circle to begin.

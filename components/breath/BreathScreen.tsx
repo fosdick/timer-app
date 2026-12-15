@@ -90,7 +90,7 @@ export default function BreathScreen() {
   // set lengths, instead of resetting everyone to DEFAULT_TOTAL_SEC.
   const [totalByPattern, setTotalByPattern] = useState<Record<string, number>>({});
   const [legacyTotalSec, setLegacyTotalSec] = useState<number>(DEFAULT_TOTAL_SEC);
-  // A My Sadhana card runs its own counts and length WITHOUT saving them: they
+  // A Sadhana card runs its own counts and length WITHOUT saving them: they
   // last until you change something here or leave the tab, so your saved
   // settings for the pattern are untouched.
   const [sadhana, setSadhana] = useState<{
@@ -281,7 +281,7 @@ export default function BreathScreen() {
     ),
   );
 
-  // My Sadhana: apply the card's pattern, counts and rounds, then start through
+  // Sadhana: apply the card's pattern, counts and rounds, then start through
   // the usual count-in and start bell.
   useSadhanaRequest("breath", loaded, (c) => {
     const base = getPattern(c.breath.patternId);

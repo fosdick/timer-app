@@ -1,6 +1,6 @@
 /**
  * The bookmark in the top-right corner of each practice tab: saves the tab's
- * current setup to My Sadhana as a new circle (asks for a name first).
+ * current setup to Sadhana as a new circle (asks for a name first).
  *
  * Hidden while a session is underway, so the practice screen stays clear.
  * The tab passes `card()`, which reads its setup at the moment of the press.
@@ -19,8 +19,8 @@ export function SaveToSadhanaButton({ hidden, card }: { hidden: boolean; card: (
     <TouchableOpacity
       testID="save-to-sadhana"
       accessibilityRole="button"
-      accessibilityLabel="Save to My Sadhana"
-      accessibilityHint="Saves this setup as a new practice on My Sadhana"
+      accessibilityLabel="Save to Sadhana"
+      accessibilityHint="Saves this setup as a new practice on Sadhana"
       onPress={() => save(card())}
       hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       activeOpacity={0.6}

@@ -2,12 +2,12 @@ import * as React from "react";
 import Svg, { Path } from "react-native-svg";
 
 /**
- * Line icons for saving to and editing My Sadhana. Drawn here, like the other
+ * Line icons for saving to and editing Sadhana. Drawn here, like the other
  * icons in svgx, rather than taken from an icon font: they match the app's
  * 1.6-weight outline style and load with no font.
  */
 
-/** A ribbon bookmark outline: "Save to My Sadhana" on each practice tab. */
+/** A ribbon bookmark outline: "Save to Sadhana" on each practice tab. */
 export function BookmarkSvg({ color, size = 26 }: { color: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -21,7 +21,7 @@ export function BookmarkSvg({ color, size = 26 }: { color: string; size?: number
   );
 }
 
-/** A pencil: the edit target on the My Sadhana sphere. */
+/** A pencil: the edit target on the Sadhana sphere. */
 export function PencilSvg({ color, size = 22 }: { color: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

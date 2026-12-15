@@ -1,5 +1,5 @@
 /**
- * Your saved My Sadhana cards, shared by the sphere and the bookmark on each
+ * Your saved Sadhana cards, shared by the sphere and the bookmark on each
  * tab. The list logic is pure and tested in assets/data/sadhana-store.ts; this
  * file only stores it and asks the questions.
  *
@@ -90,11 +90,11 @@ export function useSaveToSadhana() {
   return useCallback(
     (card: NewSadhanaCard) => {
       if (cards.length >= MAX_CARDS) {
-        Alert.alert("My Sadhana is full", `It holds up to ${MAX_CARDS} practices. Delete one to make room.`);
+        Alert.alert("Sadhana is full", `It holds up to ${MAX_CARDS} practices. Delete one to make room.`);
         return;
       }
       Alert.prompt(
-        "Save to My Sadhana",
+        "Save to Sadhana",
         "Adds this setup as a new circle.",
         [
           { text: "Cancel", style: "cancel" },

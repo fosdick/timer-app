@@ -132,8 +132,8 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   Verified on device 2026-08-26 (iPhone 17 Pro Max, iPad Pro 13"): absent when idle, present
   during count-in and while running.
 
-### 9. My Sadhana is a sphere, and circle size is frequency
-- My Sadhana shows the practices as circles on a turning sphere, NOT as a list. Drag turns it;
+### 9. Sadhana is a sphere, and circle size is frequency
+- Sadhana shows the practices as circles on a turning sphere, NOT as a list. Drag turns it;
   circles swell near the centre and can bleed off the screen edges.
 - A circle's size comes from **how often** that practice is done: a frequency measure, NOT
   minutes or total time. Today: distinct days practised within a recent window. The window
@@ -158,16 +158,16 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   centred flag) + manifest for the wiring in `SadhanaSphere.tsx`.
 
 ### 11. VoiceOver gets a plain list instead of the sphere
-- With VoiceOver (a screen reader) on, My Sadhana shows the cards as a plain list, each one a
+- With VoiceOver (a screen reader) on, Sadhana shows the cards as a plain list, each one a
   button that begins it, because a screen reader cannot turn a globe.
 - Provenance: user, 2026-12-14, ratifying Claude's nomination "VoiceOver gets a plain list
   instead of the sphere."
 - Guard: manifest (release audit): `useScreenReader` branch in
   `components/sadhana/SadhanaScreen.tsx`.
 
-### 12. Any tab's setup can be saved to My Sadhana as a new circle
+### 12. Any tab's setup can be saved to Sadhana as a new circle
 - A bookmark at the top right of Pranayama, Yoga and Meditation saves that tab's current setup
-  as a new My Sadhana card, which becomes a new circle on the sphere. It asks for a name first,
+  as a new Sadhana card, which becomes a new circle on the sphere. It asks for a name first,
   pre-filled. Hidden during a session.
 - Provenance: user, 2026-12-14: "add a button to 'save to sadhana' to each tab that saves the
   current state to the sadhana as a new circle." Bookmark placement: "bookmark icon is a good
@@ -176,7 +176,7 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   + manifest for the bookmark wiring in each tab (`SaveToSadhanaButton`).
 
 ### 13. Drag the pencil onto a circle to rename or delete it
-- The pencil at the top right of My Sadhana is dragged ONTO a circle; letting go over it opens
+- The pencil at the top right of Sadhana is dragged ONTO a circle; letting go over it opens
   Rename / Delete. Delete asks first; the card's past sessions stay in the practice history.
 - This is the pencil moving to the circle, NOT the circle moving to the pencil: the first build
   had it the other way round, and it did not work on the phone. Changed at the user's request,

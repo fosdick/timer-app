@@ -84,7 +84,7 @@ export default function MeditationScreen() {
   const [showPicker, setShowPicker] = useState(false);
   const [running, setRunning] = useState(false);
   const [countIn, setCountIn] = useState<number | null>(null);
-  // Set by a My Sadhana card: start once its settings have rendered.
+  // Set by a Sadhana card: start once its settings have rendered.
   const [sadhanaStart, setSadhanaStart] = useState(false);
 
   const type = meditationType(typeId);
@@ -155,7 +155,7 @@ export default function MeditationScreen() {
   // Leaving the tab (e.g. a confirmed tab switch) ends the sit, as on Pranayama.
   useFocusEffect(useCallback(() => () => stop(), [stop]));
 
-  // My Sadhana: a card sets the type and length, then starts the sit through
+  // Sadhana: a card sets the type and length, then starts the sit through
   // the usual count-in and start bell. Nothing here is saved between launches,
   // so a card never changes what the tab shows next time.
   useSadhanaRequest("meditation", true, (card) => {

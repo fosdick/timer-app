@@ -10,7 +10,7 @@ import {
 
 const card = (id: string) => STARTER_SADHANA.find((c) => c.id === id) as SadhanaCard;
 
-describe("My Sadhana starter cards", () => {
+describe("Sadhana starter cards", () => {
   it("are Cacao, Vagus Tone Reset and Nadi Shodhana, in that order, with unique ids", () => {
     expect(STARTER_SADHANA.map((c) => c.name)).toEqual(["Cacao", "Vagus Tone Reset", "Nadi Shodhana"]);
     expect(new Set(STARTER_SADHANA.map((c) => c.id)).size).toBe(STARTER_SADHANA.length);

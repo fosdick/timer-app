@@ -1,5 +1,5 @@
 /**
- * My Sadhana — your daily practices: the cards you have saved (starting as
+ * Sadhana — your daily practices: the cards you have saved (starting as
  * the three starters), in sadhana-cards.tsx.
  *
  * Shown as a turning sphere of circles (SadhanaSphere), sized by how many of
@@ -51,7 +51,7 @@ export default function SadhanaScreen() {
     return (
       <View style={styles.screen}>
         <View style={styles.header}>
-          <Text style={[typography.h2, styles.title]}>My Sadhana</Text>
+          <Text style={[typography.h2, styles.title]}>Sadhana</Text>
           <Text style={styles.subtitle}>Your daily practice</Text>
         </View>
         {loaded ? (
@@ -63,7 +63,7 @@ export default function SadhanaScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={[typography.h2, styles.title]}>My Sadhana</Text>
+      <Text style={[typography.h2, styles.title]}>Sadhana</Text>
       <Text style={styles.subtitle}>Your daily practice. One press to begin.</Text>
       <View style={styles.list}>
         {cards.map((card) => (
@@ -78,7 +78,7 @@ export default function SadhanaScreen() {
         ))}
         {loaded && cards.length === 0 ? (
           <Text style={styles.subtitle}>
-            Nothing here yet. Use Save to My Sadhana at the top of any practice tab.
+            Nothing here yet. Use Save to Sadhana at the top of any practice tab.
           </Text>
         ) : null}
       </View>

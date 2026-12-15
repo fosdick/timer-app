@@ -3,7 +3,7 @@
  *
  * This is the user's own history: date, time, how long they actually practised,
  * which tab, the pattern / pace / meditation by name, the settings it ran with,
- * whether it was finished or stopped early, and the My Sadhana card that started
+ * whether it was finished or stopped early, and the Sadhana card that started
  * it (if any). It feeds future features (e.g. sizing the home screen's practices
  * by how often they're used) and is kept as plain JSON so it can be exported.
  *
@@ -28,7 +28,7 @@ export interface SessionMeta {
   /** Planned length in seconds, when the practice has one (yoga holds don't). */
   plannedSec: number | null;
   settings: PracticeSettings;
-  /** The My Sadhana card that started this session, if any. */
+  /** The Sadhana card that started this session, if any. */
   sadhana?: { id: string; name: string } | null;
 }
 
@@ -241,7 +241,7 @@ export function recentSummary(log: PracticeLog, today: string, span = 14): { day
 }
 
 /**
- * On how many of the last `span` days (today included) each My Sadhana card
+ * On how many of the last `span` days (today included) each Sadhana card
  * was practised, keyed by card id. Sizes the circles on the sphere.
  */
 export function practiceDaysByCard(log: PracticeLog, today: string, span = 14): Record<string, number> {
