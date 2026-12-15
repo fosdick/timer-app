@@ -171,3 +171,71 @@ export function parseLog(raw: unknown): PracticeLog {
   }
   return emptyLog();
 }
+
+// ── History view helpers (User Preferences › Practice history) ───────────────
+
+export const KIND_LABEL: Record<PracticeKind, string> = {
+  yoga: "Yoga",
+  breath: "Pranayama",
+  meditation: "Meditation",
+};
+
+/** "45 s", "4 min 12 s", "1 h 5 min": short enough for one row. */
+export function formatDuration(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s} s`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return m ? `${h} h ${m} min` : `${h} h`;
+  const rest = s % 60;
+  return rest ? `${m} min ${rest} s` : `${m} min`;
+}
+
+/** The local calendar date of an instant, as the log stores it (YYYY-MM-DD). */
+export function localDateOf(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Today", "Yesterday", or e.g. "Mon 8 Dec" (the year is added when it isn't this year). */
+export function dayLabel(localDate: string, today: string): string {
+  if (localDate === today) return "Today";
+  const [y, m, d] = localDate.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const yesterday = new Date(ty, tm - 1, td - 1);
+  if (localDateOf(yesterday) === localDate) return "Yesterday";
+  const base = `${WEEKDAYS[date.getDay()]} ${d} ${MONTHS[m - 1]}`;
+  return y === ty ? base : `${base} ${y}`;
+}
+
+export interface HistoryDay {
+  localDate: string;
+  label: string;
+  sessions: PracticeSession[];
+}
+
+/** The newest `limit` sessions, newest first, grouped by local day. */
+export function historyByDay(log: PracticeLog, today: string, limit: number): HistoryDay[] {
+  const days: HistoryDay[] = [];
+  const recent = [...log.sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, limit);
+  for (const s of recent) {
+    const last = days[days.length - 1];
+    if (last && last.localDate === s.localDate) last.sessions.push(s);
+    else days.push({ localDate: s.localDate, label: dayLabel(s.localDate, today), sessions: [s] });
+  }
+  return days;
+}
+
+/** On how many of the last `span` days (today included) anything was practised, and for how long. */
+export function recentSummary(log: PracticeLog, today: string, span = 14): { days: number; totalSec: number } {
+  const [ty, tm, td] = today.split("-").map(Number);
+  const first = localDateOf(new Date(ty, tm - 1, td - (span - 1)));
+  const inSpan = log.sessions.filter((s) => s.localDate >= first && s.localDate <= today);
+  return {
+    days: new Set(inSpan.map((s) => s.localDate)).size,
+    totalSec: inSpan.reduce((sum, s) => sum + s.durationSec, 0),
+  };
+}

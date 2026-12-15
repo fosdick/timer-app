@@ -1,5 +1,9 @@
 import {
   appendSession,
+  dayLabel,
+  formatDuration,
+  historyByDay,
+  recentSummary,
   bumpCount,
   closeSession,
   emptyLog,
@@ -94,5 +98,62 @@ describe("practice log", () => {
     expect(parseLog(null)).toEqual(emptyLog());
     expect(parseLog("junk")).toEqual(emptyLog());
     expect(parseLog({ sessions: [{ id: "a" }, null, 3] }).sessions).toHaveLength(1);
+  });
+});
+
+describe("practice history helpers", () => {
+  const rec = (localDate: string, localTime: string, durationSec: number, name = "Box"): PracticeSession => ({
+    v: 1,
+    id: `breath-${localDate}-${localTime}`,
+    kind: "breath",
+    name,
+    startedAt: `${localDate}T${localTime}:00.000Z`,
+    localDate,
+    localTime,
+    utcOffsetMin: 0,
+    durationSec,
+    plannedSec: null,
+    outcome: "completed",
+    settings: {},
+  });
+
+  it("formats durations for one row", () => {
+    expect(formatDuration(45)).toBe("45 s");
+    expect(formatDuration(60)).toBe("1 min");
+    expect(formatDuration(252)).toBe("4 min 12 s");
+    expect(formatDuration(3600)).toBe("1 h");
+    expect(formatDuration(3900)).toBe("1 h 5 min");
+  });
+
+  it("labels days relative to today", () => {
+    expect(dayLabel("2026-12-14", "2026-12-14")).toBe("Today");
+    expect(dayLabel("2026-12-13", "2026-12-14")).toBe("Yesterday");
+    expect(dayLabel("2026-12-08", "2026-12-14")).toBe("Tue 8 Dec");
+    expect(dayLabel("2025-12-31", "2026-01-01")).toBe("Yesterday");
+    expect(dayLabel("2025-12-30", "2026-01-01")).toBe("Tue 30 Dec 2025");
+  });
+
+  it("groups the newest sessions by day, newest first", () => {
+    const log = {
+      v: 1 as const,
+      sessions: [rec("2026-12-12", "07:00", 60), rec("2026-12-14", "07:00", 60), rec("2026-12-14", "18:30", 60, "Nadi")],
+    };
+    const days = historyByDay(log, "2026-12-14", 10);
+    expect(days.map((d) => d.label)).toEqual(["Today", "Sat 12 Dec"]);
+    expect(days[0].sessions.map((s) => s.name)).toEqual(["Nadi", "Box"]);
+    expect(historyByDay(log, "2026-12-14", 1).flatMap((d) => d.sessions)).toHaveLength(1);
+  });
+
+  it("summarises practice days and time over the last two weeks", () => {
+    const log = {
+      v: 1 as const,
+      sessions: [
+        rec("2026-11-30", "07:00", 999), // 15 days back: outside
+        rec("2026-12-01", "07:00", 60), // 14th day back: inside
+        rec("2026-12-14", "07:00", 120),
+        rec("2026-12-14", "08:00", 30),
+      ],
+    };
+    expect(recentSummary(log, "2026-12-14")).toEqual({ days: 2, totalSec: 210 });
   });
 });

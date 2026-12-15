@@ -21,6 +21,7 @@ import { ACCENTS, ACCENT_LABELS, type AccentId } from "@/assets/theme/accent";
 import { UserSvg, PRONOUNS, PRONOUN_LABELS, type Pronoun } from "@/assets/images/svgx/user";
 import { type AppColorTheme } from "@/assets/styles/timer-app";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
+import { PracticeHistory } from "@/components/practice-history";
 
 export default function UserPreferencesScreen() {
   const c = useAppColors();
@@ -45,6 +46,7 @@ export default function UserPreferencesScreen() {
       />
       <AccentRow selected={prefs.accentId} onSelect={setAccentId} />
       <PronounRow selected={prefs.pronoun} onSelect={setPronoun} />
+      <PracticeHistory />
     </ScrollView>
   );
 }

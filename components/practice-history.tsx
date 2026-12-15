@@ -1,0 +1,136 @@
+import { useCallback, useMemo, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+
+import {
+  emptyLog,
+  formatDuration,
+  historyByDay,
+  KIND_LABEL,
+  localDateOf,
+  PracticeLog,
+  recentSummary,
+} from "@/assets/data/practice-log";
+import { loadPracticeLog } from "@/assets/utils/use-session-log";
+import { useAccent, useAppColors } from "@/components/user-preferences-context";
+import { useBreathTheme } from "@/components/breath/breath-theme";
+
+const PAGE = 30;
+
+/**
+ * Practice history: a read-only list of logged sessions, newest first and
+ * grouped by day, under a one-line summary of the last 14 days. Reloads each
+ * time the screen comes into focus, so a session just finished shows up.
+ */
+export function PracticeHistory() {
+  const accent = useAccent();
+  const c = useAppColors();
+  const bt = useBreathTheme();
+  const [log, setLog] = useState<PracticeLog>(emptyLog());
+  const [limit, setLimit] = useState(PAGE);
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      loadPracticeLog().then((l) => live && setLog(l));
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+
+  const today = localDateOf(new Date());
+  const days = useMemo(() => historyByDay(log, today, limit), [log, today, limit]);
+  const summary = useMemo(() => recentSummary(log, today), [log, today]);
+  const total = log.sessions.length;
+
+  const text = c.headerLiteShade;
+  return (
+    <View style={styles.block} testID="practice-history">
+      <Text style={[styles.title, { color: accent.muted }]}>Practice history</Text>
+
+      {total === 0 ? (
+        <Text style={[styles.empty, { color: bt.muted }]}>
+          Each practice you do appears here: date, time, what you practised and for how long.
+        </Text>
+      ) : (
+        <>
+          <Text style={[styles.summary, { color: text }]}>
+            Last 14 days: practised on {summary.days} {summary.days === 1 ? "day" : "days"}
+            {summary.totalSec > 0 ? ` · ${formatDuration(summary.totalSec)}` : ""}
+          </Text>
+
+          {days.map((day) => (
+            <View key={day.localDate} style={styles.day}>
+              <Text style={[styles.dayLabel, { color: accent.muted }]}>{day.label}</Text>
+              {day.sessions.map((s) => (
+                <View
+                  key={s.id}
+                  style={[styles.row, { borderColor: bt.line }]}
+                  accessible
+                  accessibilityLabel={`${s.localTime}, ${s.name}, ${KIND_LABEL[s.kind]}, ${formatDuration(
+                    s.durationSec,
+                  )}${s.outcome === "stopped" ? ", stopped early" : ""}`}
+                >
+                  <Text style={[styles.time, { color: bt.muted }]}>{s.localTime}</Text>
+                  <View style={styles.what}>
+                    <Text style={[styles.name, { color: text }]} numberOfLines={1}>
+                      {s.name}
+                    </Text>
+                    <Text style={[styles.meta, { color: bt.muted }]} numberOfLines={1}>
+                      {KIND_LABEL[s.kind]}
+                      {s.sadhanaName ? ` · ${s.sadhanaName}` : ""}
+                      {s.counts?.holds ? ` · ${s.counts.holds} ${s.counts.holds === 1 ? "hold" : "holds"}` : ""}
+                    </Text>
+                  </View>
+                  <View style={styles.right}>
+                    <Text style={[styles.duration, { color: text }]}>{formatDuration(s.durationSec)}</Text>
+                    {s.outcome === "stopped" ? (
+                      <Text style={[styles.meta, { color: bt.muted }]}>stopped</Text>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          ))}
+
+          {limit < total ? (
+            <TouchableOpacity
+              onPress={() => setLimit((l) => l + PAGE)}
+              accessibilityRole="button"
+              style={[styles.more, { borderColor: accent.trackOff }]}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.moreLabel, { color: accent.muted }]}>Show more</Text>
+            </TouchableOpacity>
+          ) : null}
+        </>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  block: { marginTop: 28, paddingHorizontal: 20, gap: 12 },
+  title: { fontSize: 14, letterSpacing: 0.5, textTransform: "uppercase" },
+  empty: { fontSize: 15, lineHeight: 22 },
+  summary: { fontSize: 15, lineHeight: 22 },
+  day: { gap: 6, marginTop: 6 },
+  dayLabel: { fontSize: 12, letterSpacing: 0.5, textTransform: "uppercase" },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 44,
+  },
+  time: { width: 44, fontSize: 14, fontVariant: ["tabular-nums"] },
+  what: { flex: 1, gap: 2 },
+  name: { fontSize: 16 },
+  meta: { fontSize: 12 },
+  right: { alignItems: "flex-end", gap: 2 },
+  duration: { fontSize: 15, fontVariant: ["tabular-nums"] },
+  more: { alignSelf: "center", borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 22, marginTop: 6 },
+  moreLabel: { fontSize: 15 },
+});
