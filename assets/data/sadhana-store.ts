@@ -1,0 +1,111 @@
+/**
+ * Your saved My Sadhana cards: the circles on the sphere.
+ *
+ * Pure list logic (tested); storage and React live in
+ * components/sadhana/sadhana-cards.tsx.
+ *
+ * - First run: the list starts as the starter cards (Cacao, Vagus Tone Reset,
+ *   Nadi Shodhana). From then on they are ordinary cards that can be renamed
+ *   or deleted like any other.
+ * - Save to Sadhana (the bookmark on each tab) adds the tab's current setup as
+ *   a new card.
+ * - Deleting a card removes its circle only. Practice history keeps the card's
+ *   name on its past sessions.
+ */
+import { STARTER_SADHANA, type SadhanaCard } from "./sadhana";
+
+export const SADHANA_CARDS_KEY = "sadhana_cards";
+export const MAX_NAME_LENGTH = 40;
+export const MAX_CARDS = 60;
+
+export interface SadhanaList {
+  v: 1;
+  cards: SadhanaCard[];
+}
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Whether a stored value is a card this version can launch. */
+export function isValidCard(c: unknown): c is SadhanaCard {
+  if (!c || typeof c !== "object") return false;
+  const card = c as Record<string, unknown>;
+  if (typeof card.id !== "string" || !card.id || typeof card.name !== "string") return false;
+  switch (card.tab) {
+    case "yoga": {
+      const y = card.yoga as Record<string, unknown> | undefined;
+      return !!y && isNum(y.holdSec) && isNum(y.transitionPauseMs) && isNum(y.halfMarkPauseMs) &&
+        typeof y.halfMarkEnabled === "boolean";
+    }
+    case "meditation": {
+      const m = card.meditation as Record<string, unknown> | undefined;
+      return !!m && typeof m.typeId === "string" && isNum(m.totalSec);
+    }
+    case "breath": {
+      const b = card.breath as Record<string, unknown> | undefined;
+      return !!b && typeof b.patternId === "string" && isNum(b.inhale) && isNum(b.holdIn) &&
+        isNum(b.exhale) && isNum(b.holdOut) && isNum(b.rounds) &&
+        (b.totalSec === undefined || isNum(b.totalSec));
+    }
+    default:
+      return false;
+  }
+}
+
+/** The list as first seen: the starter cards. */
+export function starterList(): SadhanaList {
+  return { v: 1, cards: STARTER_SADHANA.map((c) => ({ ...c })) };
+}
+
+/**
+ * Whatever storage holds, as a list. Nothing stored yet means the starters;
+ * a stored list (even an empty one: everything deleted) is kept as is, minus
+ * any card this version cannot read.
+ */
+export function parseSadhanaList(raw: unknown): SadhanaList {
+  if (!raw || typeof raw !== "object" || !Array.isArray((raw as SadhanaList).cards)) return starterList();
+  const seen = new Set<string>();
+  const cards = (raw as SadhanaList).cards.filter((c) => {
+    if (!isValidCard(c) || seen.has(c.id)) return false;
+    seen.add(c.id);
+    return true;
+  });
+  return { v: 1, cards };
+}
+
+/** A name trimmed and capped, or null when there is nothing left of it. */
+export function cleanName(name: string): string | null {
+  const n = name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH).trim();
+  return n ? n : null;
+}
+
+/** A fresh id for a card saved at `nowMs`, unlike any id already in the list. */
+export function newCardId(list: SadhanaList, tab: SadhanaCard["tab"], nowMs: number): string {
+  let id = `${tab}-${nowMs.toString(36)}`;
+  for (let n = 2; list.cards.some((c) => c.id === id); n++) id = `${tab}-${nowMs.toString(36)}-${n}`;
+  return id;
+}
+
+type NewCard =
+  | { name: string; tab: "yoga"; yoga: Extract<SadhanaCard, { tab: "yoga" }>["yoga"] }
+  | { name: string; tab: "meditation"; meditation: Extract<SadhanaCard, { tab: "meditation" }>["meditation"] }
+  | { name: string; tab: "breath"; breath: Extract<SadhanaCard, { tab: "breath" }>["breath"] };
+
+/** Add a card (newest last). Null when the name is empty or the list is full. */
+export function addCard(list: SadhanaList, card: NewCard, nowMs: number): { list: SadhanaList; card: SadhanaCard } | null {
+  const name = cleanName(card.name);
+  if (!name || list.cards.length >= MAX_CARDS) return null;
+  const saved = { ...card, name, id: newCardId(list, card.tab, nowMs) } as SadhanaCard;
+  return { list: { v: 1, cards: [...list.cards, saved] }, card: saved };
+}
+
+/** Rename a card. Unchanged when the id is unknown or the new name is empty. */
+export function renameCard(list: SadhanaList, id: string, name: string): SadhanaList {
+  const n = cleanName(name);
+  if (!n || !list.cards.some((c) => c.id === id)) return list;
+  return { v: 1, cards: list.cards.map((c) => (c.id === id ? { ...c, name: n } : c)) };
+}
+
+/** Remove a card. */
+export function removeCard(list: SadhanaList, id: string): SadhanaList {
+  return { v: 1, cards: list.cards.filter((c) => c.id !== id) };
+}

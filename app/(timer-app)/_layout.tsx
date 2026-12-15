@@ -7,6 +7,7 @@ import { PranayamaSvg } from "@/assets/images/svgx/pranayama";
 import { LotusSvg } from "@/assets/images/svgx/lotus";
 import { SadhanaSvg } from "@/assets/images/svgx/sadhana";
 import { SadhanaLaunchProvider } from "@/components/sadhana/sadhana-launch";
+import { SadhanaCardsProvider } from "@/components/sadhana/sadhana-cards";
 import { useAppColors } from "@/components/user-preferences-context";
 import { ActiveTimerContext } from "@/components/active-timer-context";
 import { guardTabPress } from "@/assets/utils/tab-switch-guard";
@@ -25,6 +26,8 @@ export default function TabLayout() {
   return (
     <View style={styles.tabsWithAds}>
       {/* The provider draws the 2 s fade over the tabs when a Sadhana card launches. */}
+      {/* Saved cards: the sphere's circles, and where each tab's bookmark saves to. */}
+      <SadhanaCardsProvider>
       <SadhanaLaunchProvider>
       {/* <BannerAdsView></BannerAdsView> */}
       <Tabs
@@ -104,6 +107,7 @@ export default function TabLayout() {
         />
       </Tabs>
       </SadhanaLaunchProvider>
+      </SadhanaCardsProvider>
     </View>
   );
 }

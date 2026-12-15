@@ -42,6 +42,7 @@ import type { AppColorTheme } from "@/assets/styles/timer-app";
 import type { YogaColors } from "@/assets/theme/colors";
 import { useFocusEffect } from "expo-router";
 import { useSadhanaRequest } from "./sadhana/sadhana-launch";
+import { SaveToSadhanaButton } from "./sadhana/SaveToSadhanaButton";
 import { useSessionLog } from "@/assets/utils/use-session-log";
 import { YOGA_FLOW_ENABLED } from "@/constants/constants";
 import { PaceListModal } from "./pace-list-modal";
@@ -1393,6 +1394,16 @@ export default function YogaView() {
           onCancel={handlePaceFormCancel}
         />
       )}
+      {/* Save to Sadhana: top-right, opposite the hamburger. Holds and pauses only
+          (what a card replays), so manual mode only, like the hamburger. */}
+      <SaveToSadhanaButton
+        hidden={!isManualMode || isRunning || isAutoTimerPaused || isInTransition || showTimerSettings}
+        card={() => ({
+          name: paces.find((p) => p.id === activePaceId)?.name ?? `${initialTotalTime} s holds`,
+          tab: "yoga",
+          yoga: { holdSec: initialTotalTime, transitionPauseMs, halfMarkPauseMs, halfMarkEnabled },
+        })}
+      />
     </View>
   );
 }

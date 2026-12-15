@@ -1,0 +1,80 @@
+import { STARTER_SADHANA, sadhanaBreathTotalSec, sadhanaDetail, type SadhanaCard } from "../sadhana";
+import { BOX, METRONOME } from "../breath-patterns";
+import {
+  addCard,
+  cleanName,
+  isValidCard,
+  MAX_CARDS,
+  MAX_NAME_LENGTH,
+  parseSadhanaList,
+  removeCard,
+  renameCard,
+  starterList,
+} from "../sadhana-store";
+
+const yoga = { holdSec: 45, transitionPauseMs: 3000, halfMarkPauseMs: 1000, halfMarkEnabled: false };
+const box = { patternId: "box", inhale: 4, holdIn: 4, exhale: 4, holdOut: 4, rounds: 10 };
+
+describe("saved Sadhana cards", () => {
+  it("start as the three starter cards, until something is stored", () => {
+    expect(parseSadhanaList(null).cards.map((c) => c.id)).toEqual(STARTER_SADHANA.map((c) => c.id));
+    expect(parseSadhanaList("junk").cards).toHaveLength(3);
+    // Everything deleted is a real choice, not a reason to bring the starters back.
+    expect(parseSadhanaList({ v: 1, cards: [] }).cards).toEqual([]);
+  });
+
+  it("drops cards this version cannot launch, and duplicate ids", () => {
+    const good = STARTER_SADHANA[0];
+    const list = parseSadhanaList({
+      v: 1,
+      cards: [good, { ...good }, { id: "x", name: "X", tab: "hiit" }, { id: "y", name: "Y", tab: "yoga", yoga: {} }, null],
+    });
+    expect(list.cards).toEqual([good]);
+    expect(STARTER_SADHANA.every(isValidCard)).toBe(true);
+  });
+
+  it("saves a new card with a fresh id and a tidy name, newest last", () => {
+    const first = addCard(starterList(), { name: "  Evening   holds ", tab: "yoga", yoga }, 1_700_000_000_000)!;
+    expect(first.card).toMatchObject({ name: "Evening holds", tab: "yoga", yoga });
+    expect(first.list.cards.at(-1)).toBe(first.card);
+    const again = addCard(first.list, { name: "Same moment", tab: "yoga", yoga }, 1_700_000_000_000)!;
+    expect(again.card.id).not.toBe(first.card.id);
+    expect(new Set(again.list.cards.map((c) => c.id)).size).toBe(5);
+  });
+
+  it("refuses an empty name or a full list", () => {
+    expect(addCard(starterList(), { name: "   ", tab: "yoga", yoga }, 1)).toBeNull();
+    let list = { v: 1 as const, cards: [] as SadhanaCard[] };
+    for (let i = 0; i < MAX_CARDS; i++) list = addCard(list, { name: `c${i}`, tab: "yoga", yoga }, i)!.list;
+    expect(addCard(list, { name: "one more", tab: "yoga", yoga }, 999)).toBeNull();
+  });
+
+  it("caps names", () => {
+    expect(cleanName("x".repeat(100))).toHaveLength(MAX_NAME_LENGTH);
+    expect(cleanName(" \n ")).toBeNull();
+  });
+
+  it("renames and deletes, starters included", () => {
+    const renamed = renameCard(starterList(), "cacao", "Morning cacao");
+    expect(renamed.cards[0].name).toBe("Morning cacao");
+    expect(renameCard(renamed, "cacao", "  ")).toBe(renamed);
+    expect(renameCard(renamed, "nope", "X")).toBe(renamed);
+    const without = removeCard(renamed, "cacao");
+    expect(without.cards.map((c) => c.id)).toEqual(["vagus-tone-reset", "nadi-shodhana"]);
+  });
+});
+
+describe("breath cards saved by length", () => {
+  it("run for their stored length when they have one, else for their rounds", () => {
+    expect(sadhanaBreathTotalSec(BOX, { ...box, totalSec: 420 })).toBe(420);
+    expect(sadhanaBreathTotalSec(BOX, box)).toBeGreaterThan(0);
+    expect(sadhanaBreathTotalSec(BOX, box)).not.toBe(420);
+  });
+
+  it("describe themselves by length or rounds", () => {
+    const card = (b: typeof box & { totalSec?: number }): SadhanaCard => ({ id: "b", name: "B", tab: "breath", breath: b });
+    expect(sadhanaDetail(card(box))).toBe("Pranayama · 10 rounds · 4 in, 4 hold, 4 out, 4 hold");
+    expect(sadhanaDetail(card({ ...box, totalSec: 420 }))).toBe("Pranayama · 7 min · 4 in, 4 hold, 4 out, 4 hold");
+    expect(sadhanaDetail(card({ ...box, patternId: METRONOME.id, totalSec: 600 }))).toBe("Pranayama · Metronome · 10 min");
+  });
+});

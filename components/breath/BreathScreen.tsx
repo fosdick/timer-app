@@ -21,6 +21,7 @@ import { useBreathTimer } from "@/assets/utils/use-breath-timer";
 import { useAmbience } from "@/assets/utils/use-ambience";
 import { useReportActiveTimer } from "@/components/active-timer-context";
 import { useSadhanaRequest } from "@/components/sadhana/sadhana-launch";
+import { SaveToSadhanaButton } from "@/components/sadhana/SaveToSadhanaButton";
 import { sadhanaBreathPattern, sadhanaBreathTotalSec, type BreathSetup } from "@/assets/data/sadhana";
 import { useUserPreferences, isDownbeatEnabled, useAppStyles } from "@/components/user-preferences-context";
 import { getData, storeData } from "@/assets/utils/persistent-storage";
@@ -578,6 +579,23 @@ export default function BreathScreen() {
           onCancel={() => setShowPicker(false)}
         />
       )}
+      <SaveToSadhanaButton
+        hidden={active}
+        card={() => ({
+          name: pattern.name,
+          tab: "breath",
+          breath: {
+            patternId: pattern.id,
+            inhale: pattern.inhale,
+            holdIn: pattern.holdIn,
+            exhale: pattern.exhale,
+            holdOut: pattern.holdOut,
+            rounds: sessionSecToRounds(pattern, effectiveTotalSec, { countDurationSec: 1 }),
+            // Working in minutes, or the metronome (no rounds): keep the length itself.
+            ...(metro || !prefs.useRounds ? { totalSec: effectiveTotalSec } : {}),
+          },
+        })}
+      />
     </View>
   );
 }

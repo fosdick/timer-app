@@ -1,5 +1,6 @@
 /**
- * My Sadhana — your daily practices.
+ * My Sadhana — your daily practices: the cards you have saved (starting as
+ * the three starters), in sadhana-cards.tsx.
  *
  * Shown as a turning sphere of circles (SadhanaSphere), sized by how many of
  * the frequency window (User Preferences; default 14 days) each was practised.
@@ -15,10 +16,11 @@ import { useFocusEffect } from "expo-router";
 import { localDateOf, practiceDaysByCard } from "@/assets/data/practice-log";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { SadhanaSphere } from "./SadhanaSphere";
-import { STARTER_SADHANA, sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
+import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
 import { useUserPreferences, useYogaTheme } from "@/components/user-preferences-context";
 import { useSadhanaLaunch } from "./sadhana-launch";
+import { useEditSadhanaCard, useSadhanaCards } from "./sadhana-cards";
 
 export default function SadhanaScreen() {
   const t = useBreathTheme();
@@ -26,6 +28,8 @@ export default function SadhanaScreen() {
   const { typography } = useYogaTheme();
   const launch = useSadhanaLaunch();
   const screenReader = useScreenReader();
+  const { cards, loaded } = useSadhanaCards();
+  const editor = useEditSadhanaCard();
   const [days, setDays] = useState<Record<string, number>>({});
   const span = useUserPreferences().prefs.frequencyWindowDays;
 
@@ -50,7 +54,9 @@ export default function SadhanaScreen() {
           <Text style={[typography.h2, styles.title]}>My Sadhana</Text>
           <Text style={styles.subtitle}>Your daily practice</Text>
         </View>
-        <SadhanaSphere cards={STARTER_SADHANA} days={days} span={span} onBegin={launch} />
+        {loaded ? (
+          <SadhanaSphere cards={cards} days={days} span={span} onBegin={launch} onEdit={editor.edit} />
+        ) : null}
       </View>
     );
   }
@@ -60,9 +66,21 @@ export default function SadhanaScreen() {
       <Text style={[typography.h2, styles.title]}>My Sadhana</Text>
       <Text style={styles.subtitle}>Your daily practice. One press to begin.</Text>
       <View style={styles.list}>
-        {STARTER_SADHANA.map((card) => (
-          <Card key={card.id} card={card} styles={styles} onPress={() => launch(card)} />
+        {cards.map((card) => (
+          <Card
+            key={card.id}
+            card={card}
+            styles={styles}
+            onPress={() => launch(card)}
+            onRename={() => editor.rename(card)}
+            onDelete={() => editor.remove(card)}
+          />
         ))}
+        {loaded && cards.length === 0 ? (
+          <Text style={styles.subtitle}>
+            Nothing here yet. Use Save to My Sadhana at the top of any practice tab.
+          </Text>
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -82,16 +100,30 @@ function Card({
   card,
   styles,
   onPress,
+  onRename,
+  onDelete,
 }: {
   card: SadhanaCard;
   styles: ReturnType<typeof makeStyles>;
   onPress: () => void;
+  onRename: () => void;
+  onDelete: () => void;
 }) {
   return (
     <Pressable
       testID={`sadhana-${card.id}`}
       accessibilityRole="button"
       accessibilityLabel={`Begin ${card.name}`}
+      accessibilityHint="Swipe up or down for rename and delete"
+      // VoiceOver's rotor actions: the list's equivalent of dragging to the pencil.
+      accessibilityActions={[
+        { name: "rename", label: "Rename" },
+        { name: "delete", label: "Delete" },
+      ]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === "rename") onRename();
+        if (e.nativeEvent.actionName === "delete") onDelete();
+      }}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >

@@ -38,6 +38,12 @@ export interface BreathSetup {
   exhale: number;
   holdOut: number;
   rounds: number;
+  /**
+   * Session length in seconds, for a card saved while working in minutes
+   * rather than rounds, or on the metronome (which has no rounds). When set,
+   * it is the length; `rounds` is then only informational.
+   */
+  totalSec?: number;
 }
 
 export type SadhanaCard =
@@ -93,7 +99,9 @@ export function sadhanaDetail(card: SadhanaCard): string {
     }
     case "breath": {
       const b = card.breath;
-      return `Pranayama · ${b.rounds} rounds · ${b.inhale} in, ${b.holdIn} hold, ${b.exhale} out, ${b.holdOut} hold`;
+      const length = b.totalSec !== undefined ? minutes(b.totalSec) : `${b.rounds} rounds`;
+      if (b.patternId === "metronome") return `Pranayama · Metronome · ${length}`;
+      return `Pranayama · ${length} · ${b.inhale} in, ${b.holdIn} hold, ${b.exhale} out, ${b.holdOut} hold`;
     }
   }
 }
@@ -108,5 +116,6 @@ export function sadhanaBreathPattern(base: BreathPattern, b: BreathSetup): Breat
  * exhale — the same math the rounds picker uses (count = 1 s).
  */
 export function sadhanaBreathTotalSec(base: BreathPattern, b: BreathSetup): number {
+  if (b.totalSec !== undefined) return b.totalSec;
   return roundsToSessionSec(sadhanaBreathPattern(base, b), b.rounds, { countDurationSec: 1 });
 }

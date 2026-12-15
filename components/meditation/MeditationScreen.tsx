@@ -44,6 +44,7 @@ import { LotusVisual } from "@/components/breath/LotusVisual";
 import { useLayoutTier } from "@/components/breath/use-layout-tier";
 import { CandleVisual } from "@/components/meditation/CandleVisual";
 import { useSadhanaRequest } from "@/components/sadhana/sadhana-launch";
+import { SaveToSadhanaButton } from "@/components/sadhana/SaveToSadhanaButton";
 
 type Visual = "lotus" | "candle";
 const VISUALS: { id: Visual; label: string }[] = [
@@ -376,6 +377,14 @@ export default function MeditationScreen() {
         LinearGradient={LinearGradient}
         styles={pickerStyles}
         modalProps={{ overlayOpacity: 0.2 }}
+      />
+      <SaveToSadhanaButton
+        hidden={active}
+        card={() => ({
+          name: `${type.label} ${Number.isInteger(totalSec / 60) ? `${totalSec / 60} min` : `${Math.round(totalSec / 60)} min`}`,
+          tab: "meditation",
+          meditation: { typeId, totalSec },
+        })}
       />
     </View>
   );
