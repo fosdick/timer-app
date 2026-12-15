@@ -14,8 +14,8 @@ appId: com.example.timer-app
 # --- Pranayama (idle) ---
 - launchApp:
     clearState: true          # fresh state -> deterministic content on every device
-# Since 1.3.0 the app opens on My Sadhana, not Pranayama. Wait for it (this also
-# absorbs cold launch + splash), then switch tabs. No My Sadhana shot yet: its
+# Since 1.3.0 the app opens on Sadhana, not Pranayama. Wait for it (this also
+# absorbs cold launch + splash), then switch tabs. No Sadhana shot yet: its
 # globe drifts, and on a fresh install every circle is the same size.
 - extendedWaitUntil:
     visible: "Your daily practice"

@@ -6,7 +6,7 @@ appId: com.example.timer-app
 ---
 - launchApp:
     clearState: true        # fresh state -> a fresh sequence -> count-in runs
-# The app opens on My Sadhana since 1.3.0: wait for it, then go to Pranayama.
+# The app opens on Sadhana since 1.3.0: wait for it, then go to Pranayama.
 - extendedWaitUntil:
     visible: "Your daily practice"
     timeout: 30000
