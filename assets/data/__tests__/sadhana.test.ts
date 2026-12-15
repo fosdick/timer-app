@@ -11,8 +11,8 @@ import {
 const card = (id: string) => STARTER_SADHANA.find((c) => c.id === id) as SadhanaCard;
 
 describe("Sadhana starter cards", () => {
-  it("are Cacao, Vagus Tone Reset and Nadi Shodhana, in that order, with unique ids", () => {
-    expect(STARTER_SADHANA.map((c) => c.name)).toEqual(["Cacao", "Vagus Tone Reset", "Nadi Shodhana"]);
+  it("are Cacao, Ujjayi Flow, Vagus Tone Reset and Nadi Shodhana, in that order, with unique ids", () => {
+    expect(STARTER_SADHANA.map((c) => c.name)).toEqual(["Cacao", "Ujjayi Flow", "Vagus Tone Reset", "Nadi Shodhana"]);
     expect(new Set(STARTER_SADHANA.map((c) => c.id)).size).toBe(STARTER_SADHANA.length);
   });
 
@@ -22,6 +22,22 @@ describe("Sadhana starter cards", () => {
     if (c.tab !== "yoga") return;
     expect(c.yoga).toEqual({ holdSec: 30, transitionPauseMs: 5000, halfMarkPauseMs: 5000, halfMarkEnabled: true });
     expect(sadhanaDetail(c)).toBe("Yoga · 30 s holds · two 5 s pauses");
+  });
+
+  it("Ujjayi Flow: Cacao's timing, no cue sounds, paced by the ocean breath", () => {
+    const c = card("ujjayi-flow");
+    expect(c.tab).toBe("yoga");
+    if (c.tab !== "yoga") return;
+    expect(c.yoga).toEqual({
+      holdSec: 30,
+      transitionPauseMs: 5000,
+      halfMarkPauseMs: 5000,
+      halfMarkEnabled: true,
+      transitionSound: "none",
+      halfMarkSound: "none",
+      breathSound: "ocean-breath",
+    });
+    expect(sadhanaDetail(c)).toBe("Yoga · 30 s holds · two 5 s pauses · Ocean breath");
   });
 
   it("Vagus Tone Reset: a 6-minute Vagus sit", () => {

@@ -43,6 +43,13 @@ import type { YogaColors } from "@/assets/theme/colors";
 import { useFocusEffect } from "expo-router";
 import { useSadhanaRequest } from "./sadhana/sadhana-launch";
 import { SaveToSadhanaButton } from "./sadhana/SaveToSadhanaButton";
+import { useAmbience } from "@/assets/utils/use-ambience";
+import {
+  DEFAULT_YOGA_BREATH_SOUND,
+  getYogaBreathSound,
+  parseYogaBreathSound,
+  type YogaBreathSoundId,
+} from "@/assets/data/yoga-breath-sounds";
 import { useSessionLog } from "@/assets/utils/use-session-log";
 import { YOGA_FLOW_ENABLED } from "@/constants/constants";
 import { PaceListModal } from "./pace-list-modal";
@@ -79,6 +86,9 @@ const YOGA_SOUND_REQUIRE: Record<string, unknown> = {
 };
 /* eslint-enable @typescript-eslint/no-var-requires */
 
+/** A card's stored cue sound, if it is one this build knows ("none" included). */
+const knownCue = (id: unknown): TransitionSoundId | undefined =>
+  typeof id === "string" && (id === "none" || id in YOGA_SOUND_REQUIRE) ? (id as TransitionSoundId) : undefined;
 
 export default function YogaView() {
   const tier = useLayoutTier();
@@ -193,6 +203,9 @@ export default function YogaView() {
   const [halfMarkPauseMs, setHalfMarkPauseMs] = useState<number>(DEFAULT_HALF_MARK_PAUSE_MS);
   const [halfMarkSound, setHalfMarkSound] = useState<HalfMarkSoundId>("sticks");
   const [halfMarkEnabled, setHalfMarkEnabled] = useState<boolean>(true);
+  // The breath sound loops for the whole session (running, auto-paused or in
+  // a transition) and stops when the timer is stopped.
+  const [breathSound, setBreathSound] = useState<YogaBreathSoundId>(DEFAULT_YOGA_BREATH_SOUND);
 
   // Refs so the timer effect can read the latest values without being in its dep array
   const transitionSoundRef    = useRef<TransitionSoundId>(transitionSound);
@@ -239,6 +252,7 @@ export default function YogaView() {
       if (saved?.halfMarkEnabled   !== undefined) setHalfMarkEnabled(saved.halfMarkEnabled);
       if (saved?.transitionSound   !== undefined) setTransitionSound(saved.transitionSound as TransitionSoundId);
       if (saved?.halfMarkSound     !== undefined) setHalfMarkSound(saved.halfMarkSound as HalfMarkSoundId);
+      if (saved?.breathSound       !== undefined) setBreathSound(parseYogaBreathSound(saved.breathSound));
       setSettingsLoaded(true); // triggers re-render so the save effect can fire
     };
     loadSavedSettings();
@@ -249,8 +263,8 @@ export default function YogaView() {
   // capturing any change the user made before the async load returned.
   useEffect(() => {
     if (!settingsLoaded) return;
-    storeData(YOGA_TIMER_SETTINGS_DATA, { transitionPauseMs, halfMarkPauseMs, halfMarkEnabled, transitionSound, halfMarkSound });
-  }, [settingsLoaded, transitionPauseMs, halfMarkPauseMs, halfMarkEnabled, transitionSound, halfMarkSound]);
+    storeData(YOGA_TIMER_SETTINGS_DATA, { transitionPauseMs, halfMarkPauseMs, halfMarkEnabled, transitionSound, halfMarkSound, breathSound });
+  }, [settingsLoaded, transitionPauseMs, halfMarkPauseMs, halfMarkEnabled, transitionSound, halfMarkSound, breathSound]);
 
   // Load paces + restore last-active pace on mount.
   // Runs after settings load so the active pace's values cleanly override
@@ -274,6 +288,7 @@ export default function YogaView() {
           setHalfMarkPauseMs(active.halfMarkPauseMs);
           setHalfMarkSound(active.halfMarkSound);
           setHalfMarkEnabled(active.halfMarkEnabled);
+          setBreathSound(parseYogaBreathSound(active.breathSound));
           setActivePaceId(active.id);
         } else {
           // Stale id (pace was deleted in another session) — clear it
@@ -715,6 +730,7 @@ export default function YogaView() {
     setHalfMarkPauseMs(p.halfMarkPauseMs);
     setHalfMarkSound(p.halfMarkSound);
     setHalfMarkEnabled(p.halfMarkEnabled);
+    setBreathSound(parseYogaBreathSound(p.breathSound));
   };
 
   // Snapshot of the current hamburger state — used to pre-fill the pace
@@ -727,6 +743,7 @@ export default function YogaView() {
     halfMarkPauseMs,
     halfMarkSound,
     halfMarkEnabled,
+    breathSound,
   });
 
   // Tap a pace in the list → load its values and remember it as active.
@@ -744,6 +761,9 @@ export default function YogaView() {
   // Practice log: Start → Stop is a pause (state is kept), so a yoga session runs
   // across pauses and transitions until it sits idle for ten minutes, the flow
   // completes, or the user stops from the pause menu. Each finished hold counts.
+  // The breath sound: one breath per loop, for as long as the session is on.
+  useAmbience(getYogaBreathSound(breathSound).asset, isRunning || isAutoTimerPaused || isInTransition);
+
   const sessionLog = useSessionLog("yoga", {
     active: isRunning || isAutoTimerPaused || isInTransition,
     finished: false,
@@ -766,6 +786,7 @@ export default function YogaView() {
           halfMarkPauseMs: halfMarkEnabled ? halfMarkPauseMs : null,
           transitionSound,
           halfMarkSound,
+          breathSound,
           paceId: activePaceId,
         },
         sadhana: card,
@@ -781,10 +802,12 @@ export default function YogaView() {
       name: card.name,
       initialTotalTime: card.yoga.holdSec,
       transitionPauseMs: card.yoga.transitionPauseMs,
-      transitionSound,
+      // A card's own sounds when it has them, else the tab's current ones.
+      transitionSound: knownCue(card.yoga.transitionSound) ?? transitionSound,
       halfMarkPauseMs: card.yoga.halfMarkPauseMs,
-      halfMarkSound,
+      halfMarkSound: knownCue(card.yoga.halfMarkSound) ?? halfMarkSound,
       halfMarkEnabled: card.yoga.halfMarkEnabled,
+      breathSound: card.yoga.breathSound !== undefined ? parseYogaBreathSound(card.yoga.breathSound) : breathSound,
     });
     setActivePaceId(null);
     saveActivePaceId(null);
@@ -826,6 +849,7 @@ export default function YogaView() {
       halfMarkPauseMs: pace.halfMarkPauseMs,
       halfMarkSound: pace.halfMarkSound,
       halfMarkEnabled: pace.halfMarkEnabled,
+      breathSound: parseYogaBreathSound(pace.breathSound),
     });
     setEditingPaceId(pace.id);
     setShowPaceList(false);
@@ -889,6 +913,7 @@ export default function YogaView() {
     setHalfMarkPauseMs(DEFAULT_PACE_SETTINGS.halfMarkPauseMs);
     setHalfMarkSound(DEFAULT_PACE_SETTINGS.halfMarkSound);
     setHalfMarkEnabled(DEFAULT_PACE_SETTINGS.halfMarkEnabled);
+    setBreathSound(DEFAULT_YOGA_BREATH_SOUND);
     setActivePaceId(null);
     saveActivePaceId(null);
     setShowPaceList(false);
@@ -1368,6 +1393,8 @@ export default function YogaView() {
           onHalfMarkSoundChange={(v) => { clearActivePaceOnEdit(); setHalfMarkSound(v); }}
           halfMarkEnabled={halfMarkEnabled}
           onHalfMarkEnabledChange={(v) => { clearActivePaceOnEdit(); setHalfMarkEnabled(v); }}
+          breathSound={breathSound}
+          onBreathSoundChange={(v) => { clearActivePaceOnEdit(); setBreathSound(v); }}
           onSavePace={handleOpenCreateFromHamburger}
         />
       )}
@@ -1401,7 +1428,15 @@ export default function YogaView() {
         card={() => ({
           name: paces.find((p) => p.id === activePaceId)?.name ?? `${initialTotalTime} s holds`,
           tab: "yoga",
-          yoga: { holdSec: initialTotalTime, transitionPauseMs, halfMarkPauseMs, halfMarkEnabled },
+          yoga: {
+            holdSec: initialTotalTime,
+            transitionPauseMs,
+            halfMarkPauseMs,
+            halfMarkEnabled,
+            transitionSound,
+            halfMarkSound,
+            breathSound,
+          },
         })}
       />
     </View>

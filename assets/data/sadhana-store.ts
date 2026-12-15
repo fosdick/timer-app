@@ -33,8 +33,10 @@ export function isValidCard(c: unknown): c is SadhanaCard {
   switch (card.tab) {
     case "yoga": {
       const y = card.yoga as Record<string, unknown> | undefined;
+      const optStr = (v: unknown) => v === undefined || typeof v === "string";
       return !!y && isNum(y.holdSec) && isNum(y.transitionPauseMs) && isNum(y.halfMarkPauseMs) &&
-        typeof y.halfMarkEnabled === "boolean";
+        typeof y.halfMarkEnabled === "boolean" &&
+        optStr(y.transitionSound) && optStr(y.halfMarkSound) && optStr(y.breathSound);
     }
     case "meditation": {
       const m = card.meditation as Record<string, unknown> | undefined;

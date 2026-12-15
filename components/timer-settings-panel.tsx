@@ -6,6 +6,7 @@ import { useMemo } from "react";
  *
  *   Main Transition – pause duration + sound between poses / manual repeats
  *   Half Mark       – pause duration + sound at the halfway point + on/off toggle
+ *   Breath Sound    – a continuous loop that paces the breath through the flow
  *
  * Sound selection is intentionally NOT persisted in this iteration.
  * Pause durations and the half-mark toggle are persisted by the parent (yoga-view).
@@ -25,6 +26,11 @@ import { Audio } from "expo-av";
 import { useYogaTheme } from "@/components/user-preferences-context";
 import type { YogaColors } from "@/assets/theme/colors";
 import { playStoppableCue } from "@/assets/utils/sounds";
+import {
+  YOGA_BREATH_SOUNDS,
+  getYogaBreathSound,
+  type YogaBreathSoundId,
+} from "@/assets/data/yoga-breath-sounds";
 
 // ─── Sound preview helper ─────────────────────────────────────────────────────
 // Module-level ref so only one preview plays at a time and we can stop it
@@ -155,6 +161,10 @@ export interface TimerSettingsPanelProps {
   onHalfMarkSoundChange: (sound: HalfMarkSoundId) => void;
   halfMarkEnabled: boolean;
   onHalfMarkEnabledChange: (enabled: boolean) => void;
+
+  // Breath sound: plays for the whole session, swelling with each breath
+  breathSound: YogaBreathSoundId;
+  onBreathSoundChange: (sound: YogaBreathSoundId) => void;
 
   /**
    * "Save as Pace" action. The panel closes itself first (stopping any
@@ -387,12 +397,24 @@ export const TimerSettingsPanel = ({
   onHalfMarkSoundChange,
   halfMarkEnabled,
   onHalfMarkEnabledChange,
+  breathSound,
+  onBreathSoundChange,
   onSavePace,
 }: TimerSettingsPanelProps) => {
   const { colors: yogaColors } = useYogaTheme();
   const styles = useMemo(() => makeStyles(yogaColors), [yogaColors]);
   const [showTransitionPicker, setShowTransitionPicker] = useState(false);
   const [showHalfMarkPicker, setShowHalfMarkPicker] = useState(false);
+  const [showBreathPicker, setShowBreathPicker] = useState(false);
+  const breathOptions = useMemo(
+    () =>
+      YOGA_BREATH_SOUNDS.map((b) => ({
+        id: b.id,
+        label: b.label,
+        onPreview: () => (b.asset == null ? stopPreviewSound() : playPreviewSound(b.asset)),
+      })),
+    [],
+  );
 
   // Stop any preview sound before closing the panel
   const handleClose = () => {
@@ -469,6 +491,26 @@ export const TimerSettingsPanel = ({
           onToggleChange={onHalfMarkEnabledChange}
         />
 
+        <View style={styles.rowDivider} />
+
+        {/* Breath Sound row — a loop for the whole session, not a cue */}
+        <TouchableOpacity
+          style={styles.settingRow}
+          onPress={() => setShowBreathPicker(true)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Breath sound, ${getYogaBreathSound(breathSound).label}`}
+          testID="yoga-breath-sound"
+        >
+          <Text style={styles.settingLabel}>Breath Sound</Text>
+          <View style={styles.settingControls}>
+            <Text style={styles.breathValue}>{getYogaBreathSound(breathSound).label}</Text>
+            <View style={styles.soundPickerButton}>
+              <Text style={styles.soundPickerIcon}>♪</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+
         {/* Save-as-Pace button — opens form pre-filled with current values */}
         <TouchableOpacity
           style={styles.saveButton}
@@ -487,6 +529,15 @@ export const TimerSettingsPanel = ({
         selected={transitionSound}
         onSelect={onTransitionSoundChange}
         onClose={() => { stopPreviewSound(); setShowTransitionPicker(false); }}
+      />
+
+      <SoundPickerModal
+        visible={showBreathPicker}
+        title="Breath Sound"
+        options={breathOptions}
+        selected={breathSound}
+        onSelect={onBreathSoundChange}
+        onClose={() => { stopPreviewSound(); setShowBreathPicker(false); }}
       />
 
       <SoundPickerModal
@@ -628,6 +679,12 @@ const makeStyles = (yogaColors: YogaColors) =>
   soundPickerIcon: {
     color: yogaColors.instructionalText,
     fontSize: 16,
+  },
+  breathValue: {
+    color: yogaColors.instructionalText,
+    fontSize: 15,
+    width: 114, // the stepper's width (30 + 46 + 30 + gaps): lines the ♪ up with the rows above
+    textAlign: "center",
   },
 
   // ── Save-as-Pace button ───────────────────────────────────────────────────

@@ -18,7 +18,7 @@ const box = { patternId: "box", inhale: 4, holdIn: 4, exhale: 4, holdOut: 4, rou
 describe("saved Sadhana cards", () => {
   it("start as the three starter cards, until something is stored", () => {
     expect(parseSadhanaList(null).cards.map((c) => c.id)).toEqual(STARTER_SADHANA.map((c) => c.id));
-    expect(parseSadhanaList("junk").cards).toHaveLength(3);
+    expect(parseSadhanaList("junk").cards).toHaveLength(STARTER_SADHANA.length);
     // Everything deleted is a real choice, not a reason to bring the starters back.
     expect(parseSadhanaList({ v: 1, cards: [] }).cards).toEqual([]);
   });
@@ -31,6 +31,10 @@ describe("saved Sadhana cards", () => {
     });
     expect(list.cards).toEqual([good]);
     expect(STARTER_SADHANA.every(isValidCard)).toBe(true);
+    // sounds are optional on yoga cards, but must be strings when present
+    const y = STARTER_SADHANA[0];
+    if (y.tab !== "yoga") throw new Error("Cacao is a yoga card");
+    expect(isValidCard({ ...y, yoga: { ...y.yoga, breathSound: 3 } })).toBe(false);
   });
 
   it("saves a new card with a fresh id and a tidy name, newest last", () => {
@@ -39,7 +43,7 @@ describe("saved Sadhana cards", () => {
     expect(first.list.cards.at(-1)).toBe(first.card);
     const again = addCard(first.list, { name: "Same moment", tab: "yoga", yoga }, 1_700_000_000_000)!;
     expect(again.card.id).not.toBe(first.card.id);
-    expect(new Set(again.list.cards.map((c) => c.id)).size).toBe(5);
+    expect(new Set(again.list.cards.map((c) => c.id)).size).toBe(STARTER_SADHANA.length + 2);
   });
 
   it("refuses an empty name or a full list", () => {
@@ -60,7 +64,7 @@ describe("saved Sadhana cards", () => {
     expect(renameCard(renamed, "cacao", "  ")).toBe(renamed);
     expect(renameCard(renamed, "nope", "X")).toBe(renamed);
     const without = removeCard(renamed, "cacao");
-    expect(without.cards.map((c) => c.id)).toEqual(["vagus-tone-reset", "nadi-shodhana"]);
+    expect(without.cards.map((c) => c.id)).toEqual(STARTER_SADHANA.map((c) => c.id).filter((id) => id !== "cacao"));
   });
 });
 

@@ -20,6 +20,8 @@ type storageData = {
   halfMarkEnabled?: boolean;
   transitionSound?: string;
   halfMarkSound?: string;
+  /** Yoga: the breath sound looped for the session (yoga-breath-sounds.ts). */
+  breathSound?: string;
   // Pranayama: looping sound bed during long holds (Antara/Bahya Kumbhaka)
   holdAmbience?: string;
   // Breath timer (new pranayama)

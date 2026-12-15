@@ -14,6 +14,8 @@
  */
 import { NADI_SHODHANA, roundsToSessionSec, type BreathPattern } from "./breath-patterns";
 import type { MeditationTypeId } from "./meditation-types";
+import type { YogaSoundId } from "@/components/timer-settings-panel";
+import { getYogaBreathSound, type YogaBreathSoundId } from "./yoga-breath-sounds";
 
 /** Which tab a card launches. Matches the route names in app/(timer-app). */
 export type SadhanaTab = "yoga" | "meditation" | "breath";
@@ -24,6 +26,13 @@ export interface YogaSetup {
   transitionPauseMs: number;
   halfMarkPauseMs: number;
   halfMarkEnabled: boolean;
+  /**
+   * The cue sounds and the breath sound. Cards saved before these existed have
+   * none of them, and launch with the tab's current sounds.
+   */
+  transitionSound?: YogaSoundId;
+  halfMarkSound?: YogaSoundId;
+  breathSound?: YogaBreathSoundId;
 }
 
 export interface MeditationSetup {
@@ -63,6 +72,22 @@ export const STARTER_SADHANA: readonly SadhanaCard[] = [
     yoga: { holdSec: 30, transitionPauseMs: 5000, halfMarkPauseMs: 5000, halfMarkEnabled: true },
   },
   {
+    id: "ujjayi-flow",
+    name: "Ujjayi Flow",
+    tab: "yoga",
+    // Cacao's timing, paced by the ocean breath (5 in, 5 out) instead of cues:
+    // the sound guides the breath, the timer is visual, no transition sounds.
+    yoga: {
+      holdSec: 30,
+      transitionPauseMs: 5000,
+      halfMarkPauseMs: 5000,
+      halfMarkEnabled: true,
+      transitionSound: "none",
+      halfMarkSound: "none",
+      breathSound: "ocean-breath",
+    },
+  },
+  {
     id: "vagus-tone-reset",
     name: "Vagus Tone Reset",
     tab: "meditation",
@@ -88,9 +113,10 @@ export function sadhanaDetail(card: SadhanaCard): string {
     case "yoga": {
       const y = card.yoga;
       const pause = `${y.transitionPauseMs / 1000} s`;
+      const breath = y.breathSound && y.breathSound !== "none" ? ` · ${getYogaBreathSound(y.breathSound).label}` : "";
       return y.halfMarkEnabled && y.halfMarkPauseMs === y.transitionPauseMs
-        ? `Yoga · ${y.holdSec} s holds · two ${pause} pauses`
-        : `Yoga · ${y.holdSec} s holds · ${pause} pause`;
+        ? `Yoga · ${y.holdSec} s holds · two ${pause} pauses${breath}`
+        : `Yoga · ${y.holdSec} s holds · ${pause} pause${breath}`;
     }
     case "meditation": {
       const m = card.meditation;

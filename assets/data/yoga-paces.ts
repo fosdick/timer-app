@@ -19,6 +19,7 @@ import type {
   HalfMarkSoundId,
 } from "@/components/timer-settings-panel";
 
+import type { YogaBreathSoundId } from "./yoga-breath-sounds";
 const PACES_KEY = "yoga_paces";
 const ACTIVE_PACE_ID_KEY = "yoga_active_pace_id";
 
@@ -31,6 +32,8 @@ export interface TimerPace {
   halfMarkPauseMs: number;
   halfMarkSound: HalfMarkSoundId;
   halfMarkEnabled: boolean;
+  /** Breath sound for the session. Missing on paces saved before it existed: none. */
+  breathSound?: YogaBreathSoundId;
   createdAt: number; // ms epoch
 }
 
@@ -52,6 +55,7 @@ export const DEFAULT_PACE_SETTINGS: Omit<TimerPaceInput, "name"> = {
   halfMarkPauseMs: 1000,
   halfMarkSound: "sticks",
   halfMarkEnabled: true,
+  breathSound: "none",
 };
 
 // Simple time-based id, no UUID dep needed
