@@ -19,6 +19,7 @@ import {
 } from "@/assets/data/breath-patterns";
 import { useBreathTimer } from "@/assets/utils/use-breath-timer";
 import { useAmbience } from "@/assets/utils/use-ambience";
+import { getYogaBreathSound } from "@/assets/data/yoga-breath-sounds";
 import { useReportActiveTimer } from "@/components/active-timer-context";
 import { useSadhanaRequest } from "@/components/sadhana/sadhana-launch";
 import { SaveToSadhanaButton } from "@/components/sadhana/SaveToSadhanaButton";
@@ -190,8 +191,15 @@ export default function BreathScreen() {
 
   // Start/end chimes match the yoga tab (canonical behavior — see the old
   // pranayama component): bell-hit on Start, end-bell when the session ends.
+  // A breath sound (Ujjayi's Ocean breath) is one breath long and must swell on
+  // the inhale: it starts with the session, and after a pause it waits for the
+  // next inhale click rather than starting mid-breath.
+  const [breathSoundOn, setBreathSoundOn] = useState(false);
   const timer = useBreathTimer(pattern, effectiveTotalSec, {
-    onClick: () => getClickSound(clickId).play(),
+    onClick: (c) => {
+      if (c.kind === "inhale") setBreathSoundOn(true);
+      getClickSound(clickId).play();
+    },
     onFinish: () => playEndChime(),
     // Downbeat snap on each count during inhale/exhale, when enabled for this
     // pattern. undefined disables the per-count work entirely in the hook.
@@ -199,6 +207,15 @@ export default function BreathScreen() {
   });
 
   useAmbience(getAmbience(ambienceId).asset, timer.isRunning);
+  useEffect(() => {
+    if (!timer.isRunning) setBreathSoundOn(false);
+    else if (timer.view.cycleElapsed < 0.3) setBreathSoundOn(true); // starting on an inhale
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on start / stop
+  }, [timer.isRunning]);
+  useAmbience(
+    pattern.breathSound ? getYogaBreathSound(pattern.breathSound).asset : null,
+    timer.isRunning && breathSoundOn,
+  );
 
   // Practice log: the sequence itself is the session (the count-in isn't);
   // pausing keeps it open, a reset or a new pattern ends it.

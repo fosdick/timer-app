@@ -47,6 +47,12 @@ export interface BreathPattern {
    * number of rounds.
    */
   setsPerRound?: number;
+  /**
+   * A breath sound that plays under the timer and swells with each breath
+   * (assets/data/yoga-breath-sounds.ts). Its length is one breath, so a pattern
+   * with one has fixed counts that match it.
+   */
+  breathSound?: "ocean-breath";
 }
 
 export interface ResolvedPhase {
@@ -104,9 +110,35 @@ export const FOUR_SEVEN_EIGHT: BreathPattern = { id: "478", name: "4-7-8", inhal
 // classical 1:4:2:3 ratio (4 / 16 / 8 / 12).
 export const VISAMAVRITTI: BreathPattern = { id: "visama", name: "Visamavritti", inhale: 4, holdIn: 16, exhale: 8, holdOut: 12, independentCounts: true };
 
+// Ujjayi — the ocean breath on a timer: 5 in, 5 out, a click at each change and
+// the Ocean breath swelling on the inhale and falling on the exhale, as in Yoga's
+// Vinyasa pace. Fixed counts, because the sound is one 10 s breath. User,
+// 2026-12-15: "add in Ujjayi to the pranayama, which is very similar to the yoga
+// vinyasa ocean breath but it's on a timer like the rest of the pranayama and
+// click with the 5 count".
+export const UJJAYI: BreathPattern = {
+  id: "ujjayi",
+  name: "Ujjayi",
+  inhale: 5,
+  holdIn: 0,
+  exhale: 5,
+  holdOut: 0,
+  locked: true,
+  breathSound: "ocean-breath",
+};
+
 // Display order (user, 2026-06-22): Nadi Shodhana leads and is the default;
 // Metronome moves to the end (still present — "can not lose the metronome").
-export const BREATH_PATTERNS: BreathPattern[] = [NADI_SHODHANA, VILOMA, BOX, FOUR_SEVEN_EIGHT, VISAMAVRITTI, METRONOME];
+// Ujjayi (2026-12-15) sits second.
+export const BREATH_PATTERNS: BreathPattern[] = [
+  NADI_SHODHANA,
+  UJJAYI,
+  VILOMA,
+  BOX,
+  FOUR_SEVEN_EIGHT,
+  VISAMAVRITTI,
+  METRONOME,
+];
 
 export const getPattern = (id: string): BreathPattern | undefined =>
   BREATH_PATTERNS.find((p) => p.id === id);

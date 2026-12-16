@@ -5,6 +5,8 @@ import {
   VILOMA,
   FOUR_SEVEN_EIGHT,
   VISAMAVRITTI,
+  UJJAYI,
+  BREATH_PATTERNS,
   isMetronome,
   editableFields,
   countFields,
@@ -349,5 +351,37 @@ describe("adjustTotalToExhaleEnd", () => {
     // With a 0.3s click before each phase, Box's exhale ends at
     // 0.3+4 +0.3+4 +0.3+4 = 12.9; first valid end is 12.9.
     expect(adjustTotalToExhaleEnd(BOX, 5, { clickSlotSec: 0.3 })).toBeCloseTo(12.9, 5);
+  });
+});
+
+describe("Ujjayi", () => {
+  it("is 5 in, 5 out, no holds, a 10 s breath", () => {
+    expect(resolvePhases(UJJAYI).map((ph) => [ph.kind, ph.count])).toEqual([
+      ["inhale", 5],
+      ["exhale", 5],
+    ]);
+    expect(cycleDurationSec(UJJAYI, { countDurationSec: 1 })).toBe(10);
+  });
+
+  it("has fixed counts, shown but not editable, so the breath sound stays in step", () => {
+    expect(editableFields(UJJAYI)).toEqual([]);
+    expect(countFields(UJJAYI).map((f) => [f.value, f.editable])).toEqual([
+      [5, false],
+      [5, false],
+    ]);
+  });
+
+  it("plays the Ocean breath", () => {
+    expect(UJJAYI.breathSound).toBe("ocean-breath");
+  });
+
+  it("sits second, after Nadi Shodhana", () => {
+    expect(BREATH_PATTERNS[1]).toBe(UJJAYI);
+    expect(getPattern("ujjayi")).toBe(UJJAYI);
+  });
+
+  it("ends on an exhale: whole breaths", () => {
+    expect(adjustTotalToExhaleEnd(UJJAYI, 300, { countDurationSec: 1 }) % 10).toBe(0);
+    expect(adjustTotalToExhaleEnd(UJJAYI, 304, { countDurationSec: 1 })).toBe(310);
   });
 });
