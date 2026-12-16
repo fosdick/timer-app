@@ -240,6 +240,27 @@ export function recentSummary(log: PracticeLog, today: string, span = 14): { day
   };
 }
 
+export interface KindTotal {
+  kind: PracticeKind;
+  sessions: number;
+  totalSec: number;
+}
+
+/**
+ * Sessions and practice time per tab over the last `span` days (today
+ * included), always all three, in tab order: the summary bars above the
+ * history list.
+ */
+export function totalsByKind(log: PracticeLog, today: string, span = 14): KindTotal[] {
+  const [ty, tm, td] = today.split("-").map(Number);
+  const first = localDateOf(new Date(ty, tm - 1, td - (span - 1)));
+  const kinds: PracticeKind[] = ["yoga", "breath", "meditation"];
+  return kinds.map((kind) => {
+    const of = log.sessions.filter((s) => s.kind === kind && s.localDate >= first && s.localDate <= today);
+    return { kind, sessions: of.length, totalSec: of.reduce((sum, s) => sum + s.durationSec, 0) };
+  });
+}
+
 /**
  * On how many of the last `span` days (today included) each Sadhana card
  * was practised, keyed by card id. Sizes the circles on the sphere.

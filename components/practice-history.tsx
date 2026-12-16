@@ -10,6 +10,8 @@ import {
   localDateOf,
   PracticeLog,
   recentSummary,
+  totalsByKind,
+  type KindTotal,
 } from "@/assets/data/practice-log";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { useAccent, useAppColors, useUserPreferences } from "@/components/user-preferences-context";
@@ -19,8 +21,8 @@ const PAGE = 30;
 
 /**
  * Practice history: a read-only list of logged sessions, newest first and
- * grouped by day, under a one-line summary over the frequency window chosen
- * above it (default 14 days). Reloads each
+ * grouped by day, under a one-line summary and a bar per tab (sessions and
+ * time), both over the frequency window chosen above it (default 14 days). Reloads each
  * time the screen comes into focus, so a session just finished shows up.
  */
 export function PracticeHistory() {
@@ -44,6 +46,7 @@ export function PracticeHistory() {
   const today = localDateOf(new Date());
   const days = useMemo(() => historyByDay(log, today, limit), [log, today, limit]);
   const summary = useMemo(() => recentSummary(log, today, span), [log, today, span]);
+  const byKind = useMemo(() => totalsByKind(log, today, span), [log, today, span]);
   const total = log.sessions.length;
 
   const text = c.headerLiteShade;
@@ -61,6 +64,7 @@ export function PracticeHistory() {
             Last {span} days: practised on {summary.days} {summary.days === 1 ? "day" : "days"}
             {summary.totalSec > 0 ? ` · ${formatDuration(summary.totalSec)}` : ""}
           </Text>
+          <KindBars totals={byKind} />
 
           {days.map((day) => (
             <View key={day.localDate} style={styles.day}>
@@ -112,7 +116,51 @@ export function PracticeHistory() {
   );
 }
 
+/**
+ * One row per tab: its name, a bar for the time practised (longest tab = full
+ * width), and the sessions and time written out, so the numbers never depend on
+ * reading the bar. One measure, one colour: the accent's slider-track pair.
+ */
+function KindBars({ totals }: { totals: KindTotal[] }) {
+  const accent = useAccent();
+  const c = useAppColors();
+  const bt = useBreathTheme();
+  const max = Math.max(...totals.map((t) => t.totalSec), 1);
+  return (
+    <View style={styles.bars} testID="practice-summary">
+      {totals.map((t) => (
+        <View
+          key={t.kind}
+          style={styles.barRow}
+          accessible
+          accessibilityLabel={`${KIND_LABEL[t.kind]}: ${t.sessions} ${t.sessions === 1 ? "session" : "sessions"}${
+            t.sessions ? `, ${formatDuration(t.totalSec)}` : ""
+          }`}
+        >
+          <Text style={[styles.barLabel, { color: c.headerLiteShade }]}>{KIND_LABEL[t.kind]}</Text>
+          <View style={[styles.rail, { backgroundColor: accent.trackOff }]}>
+            {t.totalSec > 0 ? (
+              <View style={[styles.fill, { width: `${Math.max(3, (t.totalSec / max) * 100)}%`, backgroundColor: accent.track }]} />
+            ) : null}
+          </View>
+          <Text style={[styles.barValue, { color: bt.muted }]} numberOfLines={1}>
+            {t.sessions === 0
+              ? "none"
+              : `${t.sessions} ${t.sessions === 1 ? "session" : "sessions"} · ${formatDuration(t.totalSec)}`}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  bars: { gap: 10, marginTop: 2, marginBottom: 4 },
+  barRow: { gap: 4 },
+  barLabel: { fontSize: 14 },
+  rail: { height: 8, borderRadius: 4, overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4 },
+  barValue: { fontSize: 12, fontVariant: ["tabular-nums"] },
   block: { marginTop: 28, paddingHorizontal: 20, gap: 12 },
   title: { fontSize: 14, letterSpacing: 0.5, textTransform: "uppercase" },
   empty: { fontSize: 15, lineHeight: 22 },

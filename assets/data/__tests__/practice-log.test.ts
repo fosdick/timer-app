@@ -7,6 +7,7 @@ import {
   parseFrequencyWindow,
   practiceDaysByCard,
   recentSummary,
+  totalsByKind,
   bumpCount,
   closeSession,
   emptyLog,
@@ -198,5 +199,48 @@ describe("practice history helpers", () => {
     expect(practiceDaysByCard(log, "2026-12-14", 7)).toEqual({ cacao: 1 });
     expect(practiceDaysByCard(log, "2026-12-14", 30)).toEqual({ cacao: 2 });
     expect(recentSummary(log, "2026-12-14", 7).days).toBe(1);
+  });
+});
+
+describe("totals by tab", () => {
+  const at = (kind: PracticeSession["kind"], localDate: string, durationSec: number, n: number): PracticeSession => ({
+    v: 1,
+    id: `${kind}-${localDate}-${n}`,
+    kind,
+    name: kind,
+    startedAt: `${localDate}T0${n}:00:00.000Z`,
+    localDate,
+    localTime: `0${n}:00`,
+    utcOffsetMin: 0,
+    durationSec,
+    plannedSec: null,
+    outcome: "completed",
+    settings: {},
+  });
+  const log = {
+    v: 1 as const,
+    sessions: [
+      at("yoga", "2026-12-14", 1200, 1),
+      at("yoga", "2026-12-10", 600, 2),
+      at("breath", "2026-12-14", 300, 3),
+      at("meditation", "2026-11-01", 900, 4), // outside 14 days
+    ],
+  };
+
+  it("counts sessions and time per tab, always all three, in tab order", () => {
+    expect(totalsByKind(log, "2026-12-14", 14)).toEqual([
+      { kind: "yoga", sessions: 2, totalSec: 1800 },
+      { kind: "breath", sessions: 1, totalSec: 300 },
+      { kind: "meditation", sessions: 0, totalSec: 0 },
+    ]);
+  });
+
+  it("follows the window", () => {
+    expect(totalsByKind(log, "2026-12-14", 3)[0]).toEqual({ kind: "yoga", sessions: 1, totalSec: 1200 });
+    expect(totalsByKind(log, "2026-12-14", 60)[2]).toEqual({ kind: "meditation", sessions: 1, totalSec: 900 });
+  });
+
+  it("is all zeros for an empty log", () => {
+    expect(totalsByKind({ v: 1, sessions: [] }, "2026-12-14").every((t) => t.sessions === 0 && t.totalSec === 0)).toBe(true);
   });
 });
