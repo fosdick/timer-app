@@ -31,8 +31,21 @@ import {
   presetLabel,
   type MeditationTypeId,
 } from "@/assets/data/meditation-types";
+import {
+  DEFAULT_MANTRA,
+  MALA,
+  MANTRAS,
+  chantStartSec,
+  chantsBegun,
+  formatJapaLength,
+  getMantra,
+  japaTotalSec,
+  takeIndex,
+  type MantraId,
+} from "@/assets/data/japa";
 import { fixedColors } from "@/assets/theme/accent";
 import { useAmbience } from "@/assets/utils/use-ambience";
+import { useJapaPlayer } from "@/assets/utils/use-japa-player";
 import { getTimeParts } from "@/assets/utils/format-time";
 import { playEndChime, playStart } from "@/assets/utils/sounds";
 import { useSessionLog } from "@/assets/utils/use-session-log";
@@ -67,6 +80,10 @@ const LOTUS_HALF_MS = VAGUS_PULSE_SEC * 1000;
  *   bell; the end bell sounds when time is up.
  * While sitting the center is the chosen visual: the lotus, opening over 6 s and
  * closing over 6 s, or a candle flame to gaze at (trataka).
+ *
+ * Japa is the one type with its own length: the mantra sets it (108 chants), so
+ * the top shows the count ("54 / 108", always on) over the time left, and the
+ * length presets give way to the mantra choice. See assets/data/japa.ts.
  */
 export default function MeditationScreen() {
   const t = useBreathTheme();
@@ -77,6 +94,7 @@ export default function MeditationScreen() {
   const { prefs } = useUserPreferences();
 
   const [typeId, setTypeId] = useState<MeditationTypeId>(DEFAULT_MEDITATION_TYPE);
+  const [mantraId, setMantraId] = useState<MantraId>(DEFAULT_MANTRA);
   const [totalSec, setTotalSec] = useState<number>(DEFAULT_MEDITATION_SEC);
   const [chime, setChime] = useState<ChimeMode>("off");
   const [visual, setVisual] = useState<Visual>("lotus");
@@ -88,9 +106,14 @@ export default function MeditationScreen() {
   const [sadhanaStart, setSadhanaStart] = useState(false);
 
   const type = meditationType(typeId);
+  const isJapa = typeId === "japa";
+  const mantra = useMemo(() => getMantra(mantraId), [mantraId]);
+  // Japa's length is the mala; its count marks the way, so no mid-session chime
+  // over the voice.
+  const sessionSec = isJapa ? japaTotalSec(mantra) : totalSec;
   const config: MeditationConfig = useMemo(
-    () => ({ totalSec, chime, pulseSec: type.pulseSec }),
-    [totalSec, chime, type.pulseSec],
+    () => ({ totalSec: sessionSec, chime: isJapa ? "off" : chime, pulseSec: type.pulseSec }),
+    [sessionSec, isJapa, chime, type.pulseSec],
   );
   const [view, setView] = useState<MeditationView>(() => meditationView(0, 0, config));
   const active = running || countIn !== null;
@@ -101,6 +124,7 @@ export default function MeditationScreen() {
   }, [config, active]);
 
   useAmbience(type.ambienceId ? getAmbience(type.ambienceId).asset : null, running);
+  const japa = useJapaPlayer(isJapa ? mantra : null);
 
   // Practice log: the sit is the session (not the count-in). There's no pause
   // here — Stop ends it. `sadhanaCard` names the card that started it, if any.
@@ -110,9 +134,9 @@ export default function MeditationScreen() {
     finished: view.finished,
     atRest: !running,
     meta: () => ({
-      name: type.label,
-      plannedSec: totalSec,
-      settings: { typeId, totalSec, chime, visual, showClock },
+      name: isJapa ? `Japa · ${mantra.label}` : type.label,
+      plannedSec: sessionSec,
+      settings: { typeId, totalSec: sessionSec, visual, showClock, ...(isJapa ? { mantraId } : { chime }) },
       sadhana: sadhanaCard.current,
     }),
   });
@@ -149,8 +173,9 @@ export default function MeditationScreen() {
   const stop = useCallback(() => {
     stopCountIn();
     setRunning(false);
+    japa.stopAll();
     sadhanaCard.current = null;
-  }, [stopCountIn]);
+  }, [stopCountIn, japa]);
 
   // Leaving the tab (e.g. a confirmed tab switch) ends the sit, as on Pranayama.
   useFocusEffect(useCallback(() => () => stop(), [stop]));
@@ -162,7 +187,8 @@ export default function MeditationScreen() {
     stop();
     sadhanaCard.current = { id: card.id, name: card.name };
     setTypeId(card.meditation.typeId);
-    setTotalSec(card.meditation.totalSec);
+    if (card.meditation.typeId === "japa") setMantraId(getMantra(card.meditation.mantraId).id);
+    else setTotalSec(card.meditation.totalSec);
     setSadhanaStart(true);
   });
   useEffect(() => {
@@ -192,6 +218,26 @@ export default function MeditationScreen() {
     }, TICK_MS);
     return () => clearInterval(id);
   }, [running, config]);
+
+  // Japa: each chant on its beat. Timed from the start of the sit, not from the
+  // previous chant, so 108 small timer delays never add up to drift.
+  useEffect(() => {
+    if (!running || !isJapa) return;
+    const startedAt = Date.now();
+    let k = 0;
+    let id: ReturnType<typeof setTimeout>;
+    const next = () => {
+      const due = startedAt + chantStartSec(mantra, k) * 1000;
+      id = setTimeout(() => {
+        japa.play(takeIndex(mantra, k));
+        k += 1;
+        if (k < MALA) next();
+      }, Math.max(0, due - Date.now()));
+    };
+    next();
+    return () => clearTimeout(id);
+  }, [running, isJapa, mantra, japa]);
+  const chantNow = chantsBegun(mantra, view.elapsed);
 
   // ── Motion ─────────────────────────────────────────────────────────────────
   const slide = useRef(new Animated.Value(0)).current;
@@ -230,24 +276,46 @@ export default function MeditationScreen() {
   const timerSize = countIn !== null ? 40 : tier === "compact" ? 48 : tier === "expanded" ? 82 : 72;
   // The countdown is on by default. Turned off, it still shows while idle (it is
   // where the length is set) and only leaves the screen during the sit.
-  const headerVisible = showClock || !active;
+  // Japa's count is always on; there the checkbox is for the time left under it.
+  const headerVisible = isJapa || showClock || !active;
+  const timeLeftVisible = !isJapa || showClock || !active;
 
   return (
     <View style={[styles.screen, tier === "expanded" && styles.expandedColumn]}>
       <View style={[styles.header, !headerVisible && styles.hidden]}>
-        <Text style={typography.timerLabel}>Remaining</Text>
-        <TouchableOpacity
-          testID="meditation-clock"
-          activeOpacity={0.7}
-          disabled={active}
-          onPress={() => setShowPicker(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Session length"
-        >
-          <Text style={[typography.timerCountdown, { fontSize: timerSize }]}>
-            {formatClock(view.totalRemaining)}
-          </Text>
-        </TouchableOpacity>
+        {isJapa ? (
+          <>
+            <Text style={typography.timerLabel}>{running ? "Chant" : "One mala"}</Text>
+            <Text
+              testID="japa-count"
+              style={[typography.timerCountdown, { fontSize: timerSize }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              accessibilityLabel={running ? `Chant ${chantNow} of ${MALA}` : `${MALA} chants`}
+            >
+              {running ? `${chantNow} / ${MALA}` : `${MALA}`}
+            </Text>
+            <Text testID="japa-time-left" style={[styles.japaTime, !timeLeftVisible && styles.hidden]}>
+              {running ? `${formatClock(view.totalRemaining)} left` : formatJapaLength(sessionSec)}
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text style={typography.timerLabel}>Remaining</Text>
+            <TouchableOpacity
+              testID="meditation-clock"
+              activeOpacity={0.7}
+              disabled={active}
+              onPress={() => setShowPicker(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Session length"
+            >
+              <Text style={[typography.timerCountdown, { fontSize: timerSize }]}>
+                {formatClock(view.totalRemaining)}
+              </Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       <View style={styles.midWrap}>
@@ -287,34 +355,59 @@ export default function MeditationScreen() {
             </View>
             <Text style={styles.blurb}>{type.blurb}</Text>
 
-            <Text style={styles.section}>LENGTH</Text>
-            <View style={styles.row}>
-              {MEDITATION_PRESETS.map((sec) => (
-                <Chip
-                  key={sec}
-                  testID={`meditation-length-${sec}`}
-                  label={presetLabel(sec)}
-                  on={sec === totalSec}
-                  onPress={() => setTotalSec(sec)}
-                  narrow
-                  styles={styles}
-                />
-              ))}
-            </View>
+            {isJapa ? (
+              <>
+                <Text style={styles.section}>MANTRA</Text>
+                <View style={styles.row}>
+                  {MANTRAS.map((m) => (
+                    <Chip
+                      key={m.id}
+                      testID={`japa-mantra-${m.id}`}
+                      label={m.label}
+                      on={m.id === mantraId}
+                      onPress={() => setMantraId(m.id)}
+                      wide
+                      styles={styles}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.section}>LENGTH</Text>
+                <Text testID="japa-length" style={styles.japaLength}>
+                  {`${MALA} chants · ${formatJapaLength(sessionSec)}`}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.section}>LENGTH</Text>
+                <View style={styles.row}>
+                  {MEDITATION_PRESETS.map((sec) => (
+                    <Chip
+                      key={sec}
+                      testID={`meditation-length-${sec}`}
+                      label={presetLabel(sec)}
+                      on={sec === totalSec}
+                      onPress={() => setTotalSec(sec)}
+                      narrow
+                      styles={styles}
+                    />
+                  ))}
+                </View>
 
-            <Text style={styles.section}>MID SESSION CUE</Text>
-            <View style={styles.row}>
-              {CHIME_MODES.map((c) => (
-                <Chip
-                  key={c.id}
-                  testID={`meditation-chime-${c.id}`}
-                  label={c.label}
-                  on={c.id === chime}
-                  onPress={() => setChime(c.id)}
-                  styles={styles}
-                />
-              ))}
-            </View>
+                <Text style={styles.section}>MID SESSION CUE</Text>
+                <View style={styles.row}>
+                  {CHIME_MODES.map((c) => (
+                    <Chip
+                      key={c.id}
+                      testID={`meditation-chime-${c.id}`}
+                      label={c.label}
+                      on={c.id === chime}
+                      onPress={() => setChime(c.id)}
+                      styles={styles}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
 
             <Text style={styles.section}>VISUAL</Text>
             <View style={styles.row}>
@@ -341,7 +434,9 @@ export default function MeditationScreen() {
               <View style={[styles.box, showClock && styles.boxOn]}>
                 {showClock ? <Text style={styles.tick}>✓</Text> : null}
               </View>
-              <Text style={styles.checkLabel}>Show the countdown while sitting</Text>
+              <Text style={styles.checkLabel}>
+                {isJapa ? "Show the time left while sitting" : "Show the countdown while sitting"}
+              </Text>
             </TouchableOpacity>
           </ScrollView>
         </Animated.View>
@@ -380,11 +475,15 @@ export default function MeditationScreen() {
       />
       <SaveToSadhanaButton
         hidden={active}
-        card={() => ({
-          name: `${type.label} ${Number.isInteger(totalSec / 60) ? `${totalSec / 60} min` : `${Math.round(totalSec / 60)} min`}`,
-          tab: "meditation",
-          meditation: { typeId, totalSec },
-        })}
+        card={() =>
+          isJapa
+            ? { name: mantra.label, tab: "meditation", meditation: { typeId, totalSec: sessionSec, mantraId } }
+            : {
+                name: `${type.label} ${Number.isInteger(totalSec / 60) ? `${totalSec / 60} min` : `${Math.round(totalSec / 60)} min`}`,
+                tab: "meditation",
+                meditation: { typeId, totalSec },
+              }
+        }
       />
     </View>
   );
@@ -395,6 +494,7 @@ function Chip({
   on,
   disabled = false,
   narrow = false,
+  wide = false,
   onPress,
   testID,
   styles,
@@ -404,6 +504,8 @@ function Chip({
   disabled?: boolean;
   /** Five to a row instead of three (the length presets). */
   narrow?: boolean;
+  /** Two to a row (the mantras' long names). */
+  wide?: boolean;
   onPress: () => void;
   testID: string;
   styles: ReturnType<typeof makeStyles>;
@@ -416,7 +518,7 @@ function Chip({
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected: on, disabled }}
-      style={[styles.chip, narrow && styles.chipNarrow, on && styles.chipOn, disabled && styles.chipOff]}
+      style={[styles.chip, narrow && styles.chipNarrow, wide && styles.chipWide, on && styles.chipOn, disabled && styles.chipOff]}
     >
       <Text
         style={[styles.chipText, on && styles.chipTextOn]}
@@ -470,11 +572,14 @@ const makeStyles = (t: BreathTheme) =>
       paddingHorizontal: 6,
     },
     chipNarrow: { flexBasis: "18%", paddingHorizontal: 2 },
+    chipWide: { flexBasis: "45%" },
     chipOn: { borderColor: t.label },
     chipOff: { opacity: 0.35 },
     chipText: { color: t.muted, fontSize: 14, textAlign: "center" },
     chipTextOn: { color: fixedColors.ink, fontWeight: "600" },
     blurb: { color: t.label, fontSize: 12, paddingTop: 2 },
+    japaLength: { color: t.muted, fontSize: 14, paddingTop: 2 },
+    japaTime: { color: t.label, fontSize: 18, fontWeight: "300", fontVariant: ["tabular-nums"], marginTop: 2 },
 
     check: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: t.space.sm },
     box: {

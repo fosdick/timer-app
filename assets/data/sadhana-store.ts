@@ -31,6 +31,7 @@ export interface SadhanaList {
 const FIRST_STARTERS = ["cacao", "vagus-tone-reset", "nadi-shodhana"];
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const optStr = (v: unknown) => v === undefined || typeof v === "string";
 
 /** Whether a stored value is a card this version can launch. */
 export function isValidCard(c: unknown): c is SadhanaCard {
@@ -40,14 +41,13 @@ export function isValidCard(c: unknown): c is SadhanaCard {
   switch (card.tab) {
     case "yoga": {
       const y = card.yoga as Record<string, unknown> | undefined;
-      const optStr = (v: unknown) => v === undefined || typeof v === "string";
       return !!y && isNum(y.holdSec) && isNum(y.transitionPauseMs) && isNum(y.halfMarkPauseMs) &&
         typeof y.halfMarkEnabled === "boolean" &&
         optStr(y.transitionSound) && optStr(y.halfMarkSound) && optStr(y.breathSound) && optStr(y.paceId);
     }
     case "meditation": {
       const m = card.meditation as Record<string, unknown> | undefined;
-      return !!m && typeof m.typeId === "string" && isNum(m.totalSec);
+      return !!m && typeof m.typeId === "string" && isNum(m.totalSec) && optStr(m.mantraId);
     }
     case "breath": {
       const b = card.breath as Record<string, unknown> | undefined;

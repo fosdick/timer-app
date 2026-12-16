@@ -2,8 +2,11 @@
  * Meditation types — HOW you sit, not how long.
  *
  * - Silent: the bells and nothing else.
- * - Om Namah Shivaya: a chanted recording you sit with. Modelled as AUDIO, not a
- *   counter — "the mala is the app" — and disabled until the recording exists.
+ * - Japa: a mala of 108 chants in Jarvis's own voice, with a choice of mantra
+ *   (assets/data/japa.ts). The count is always on screen ("54 / 108"), and the
+ *   mantra sets the length: 108 chants, not a chosen time. User, 2026-12-15:
+ *   "Japa with a choice of mantra, count always on, thing is that there needs to
+ *   be a concept of duration to let the user know how long".
  * - Ocean: the Pranayama tab's ocean bed under the sit.
  * - Vagus: a metronome click every 6 s over the ocean bed — Jarvis's own
  *   Pranayama setup (Metronome at 6 s + Ocean, 5–10 min), which is what reaches
@@ -12,7 +15,7 @@
  * Ambience ids refer to the Pranayama catalog (components/breath/breath-sounds),
  * so both tabs play the very same bed.
  */
-export type MeditationTypeId = "silent" | "om-namah-shivaya" | "ocean" | "vagus";
+export type MeditationTypeId = "silent" | "japa" | "ocean" | "vagus";
 
 export interface MeditationType {
   id: MeditationTypeId;
@@ -37,11 +40,10 @@ export const MEDITATION_TYPES: MeditationType[] = [
     available: true,
   },
   {
-    id: "om-namah-shivaya",
-    label: "Om Namah Shivaya",
-    blurb: "Sit with the chant — 108 repetitions.",
-    // No recording yet (Jarvis's own voice, to be made in ../sound-lab).
-    available: false,
+    id: "japa",
+    label: "Japa",
+    blurb: "Sit with a chanted mantra: one mala, 108 repetitions.",
+    available: true,
   },
   {
     id: "ocean",

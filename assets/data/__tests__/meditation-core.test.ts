@@ -79,8 +79,8 @@ describe("finishing", () => {
 });
 
 describe("types", () => {
-  it("keeps the order Silent, Om Namah Shivaya, Ocean, Vagus", () => {
-    expect(MEDITATION_TYPES.map((t) => t.id)).toEqual(["silent", "om-namah-shivaya", "ocean", "vagus"]);
+  it("keeps the order Silent, Japa, Ocean, Vagus", () => {
+    expect(MEDITATION_TYPES.map((t) => t.id)).toEqual(["silent", "japa", "ocean", "vagus"]);
   });
 
   it("Vagus is a 6-second metronome over the ocean bed", () => {
@@ -96,7 +96,10 @@ describe("types", () => {
     expect(o.pulseSec).toBeUndefined();
   });
 
-  it("the chant stays listed but unavailable until its recording exists", () => {
-    expect(meditationType("om-namah-shivaya").available).toBe(false);
+  it("Japa is available, with no ambience or clicks of its own", () => {
+    const j = meditationType("japa");
+    expect(j.available).toBe(true);
+    expect(j.ambienceId).toBeUndefined();
+    expect(j.pulseSec).toBeUndefined();
   });
 });

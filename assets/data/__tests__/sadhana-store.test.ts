@@ -140,3 +140,25 @@ describe("renamed starters", () => {
     expect(parseSadhanaList(JSON.parse(JSON.stringify(fresh))).cards).toEqual(fresh.cards);
   });
 });
+
+describe("japa cards", () => {
+  const card: SadhanaCard = {
+    id: "j1",
+    name: "Om Namah Shivaya",
+    tab: "meditation",
+    meditation: { typeId: "japa", totalSec: 627.32, mantraId: "om-namah-shivaya" },
+  };
+
+  it("show the mantra, the mala and how long it takes", () => {
+    expect(sadhanaDetail(card)).toBe("Japa · Om Namah Shivaya · 108 · 10 min 27 s");
+    expect(
+      sadhanaDetail({ ...card, meditation: { ...card.meditation, mantraId: "om-gam-ganapataye-namaha" } }),
+    ).toBe("Japa · Om Gam Ganapataye Namaha · 108 · 5 min 56 s");
+  });
+
+  it("are valid with or without a mantra, but not with a mantra that isn't text", () => {
+    expect(isValidCard(card)).toBe(true);
+    expect(isValidCard({ ...card, meditation: { typeId: "japa", totalSec: 600 } })).toBe(true);
+    expect(isValidCard({ ...card, meditation: { ...card.meditation, mantraId: 7 } })).toBe(false);
+  });
+});

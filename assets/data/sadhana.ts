@@ -13,6 +13,7 @@
  * becoming a tool for that practice (docs/product-direction.md).
  */
 import { NADI_SHODHANA, roundsToSessionSec, type BreathPattern } from "./breath-patterns";
+import { MALA, formatJapaLength, getMantra, japaTotalSec } from "./japa";
 import type { MeditationTypeId } from "./meditation-types";
 import type { YogaSoundId } from "@/components/timer-settings-panel";
 import { getYogaBreathSound, type YogaBreathSoundId } from "./yoga-breath-sounds";
@@ -44,6 +45,8 @@ export interface YogaSetup {
 export interface MeditationSetup {
   typeId: MeditationTypeId;
   totalSec: number;
+  /** Japa only: which mantra. Its length is the mala, so totalSec is what that came to. */
+  mantraId?: string;
 }
 
 export interface BreathSetup {
@@ -143,6 +146,10 @@ export function sadhanaDetail(card: SadhanaCard): string {
     }
     case "meditation": {
       const m = card.meditation;
+      if (m.typeId === "japa") {
+        const mantra = getMantra(m.mantraId);
+        return `Japa · ${mantra.label} · ${MALA} · ${formatJapaLength(japaTotalSec(mantra))}`;
+      }
       const kind = m.typeId.charAt(0).toUpperCase() + m.typeId.slice(1);
       return `Meditation · ${kind} · ${minutes(m.totalSec)}`;
     }
