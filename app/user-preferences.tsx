@@ -182,6 +182,9 @@ function PronounRow({
                   styles.accentLabel,
                   { color: on ? accent.bright : accent.muted, fontWeight: on ? "600" : "400" },
                 ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
                 {PRONOUN_LABELS[p]}
               </Text>
@@ -386,11 +389,13 @@ const makeStyles = (c: AppColorTheme, bt: BreathTheme) =>
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    // Narrow side padding: at a third of the width, 14 each side left "they"
+    // about 32 pt beside the glyph, and it broke as "the / y".
+    gap: 6,
     borderWidth: 1,
     borderRadius: 10,
     paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
   },
   // Pale disc behind the glyph, mirroring the header's grey circle so the preview
   // shows the icon in the context it will actually appear in.
