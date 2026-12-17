@@ -6,8 +6,11 @@ import {
   FOUR_SEVEN_EIGHT,
   VISAMAVRITTI,
   UJJAYI,
+  NATURAL,
   BREATH_PATTERNS,
   isMetronome,
+  isNatural,
+  isTimeOnly,
   editableFields,
   countFields,
   applyCountEdit,
@@ -383,5 +386,33 @@ describe("Ujjayi", () => {
   it("ends on an exhale: whole breaths", () => {
     expect(adjustTotalToExhaleEnd(UJJAYI, 300, { countDurationSec: 1 }) % 10).toBe(0);
     expect(adjustTotalToExhaleEnd(UJJAYI, 304, { countDurationSec: 1 })).toBe(310);
+  });
+});
+
+describe("Natural", () => {
+  it("sits just before the Metronome, which stays last", () => {
+    expect(BREATH_PATTERNS[BREATH_PATTERNS.length - 2]).toBe(NATURAL);
+    expect(BREATH_PATTERNS[BREATH_PATTERNS.length - 1]).toBe(METRONOME);
+    expect(getPattern("natural")).toBe(NATURAL);
+  });
+
+  it("is a plain countdown: no counts to edit, set by time", () => {
+    expect(editableFields(NATURAL)).toEqual([]);
+    expect(isNatural(NATURAL)).toBe(true);
+    expect(isMetronome(NATURAL)).toBe(false);
+    expect(isTimeOnly(NATURAL)).toBe(true);
+    expect(isTimeOnly(METRONOME)).toBe(true);
+    expect(isTimeOnly(BOX)).toBe(false);
+  });
+
+  it("has no rounds: the length is kept as chosen", () => {
+    const opts = { countDurationSec: 1 };
+    expect(adjustTotalToExhaleEnd(NATURAL, 137, opts)).toBe(137);
+    expect(sessionSecToRounds(NATURAL, 137, opts)).toBe(1);
+    expect(roundsToSessionSec(NATURAL, 3, opts)).toBe(0);
+  });
+
+  it("brings no breath sound, so Ambience stays open", () => {
+    expect(NATURAL.breathSound).toBeUndefined();
   });
 });

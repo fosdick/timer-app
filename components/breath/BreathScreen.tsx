@@ -12,6 +12,8 @@ import {
   EditFieldKey,
   getPattern,
   isMetronome,
+  isNatural,
+  isTimeOnly,
   applyCountEdit,
   adjustTotalToExhaleEnd,
   cycleDurationSec,
@@ -136,18 +138,21 @@ export default function BreathScreen() {
     [patternId, customCounts, card],
   );
   const metro = isMetronome(pattern);
+  const natural = isNatural(pattern);
+  // Metronome and Natural are set by time: no rounds, no downbeats.
+  const timeOnly = isTimeOnly(pattern);
 
   const { prefs, setDownbeatEnabled } = useUserPreferences();
   // Per-pattern downbeat snap (a pulse on each count during inhale/exhale).
   // Metronome has no breath phases, so it never gets downbeats.
   const patternDownbeatOn = isDownbeatEnabled(prefs, patternId);
-  const downbeatActive = patternDownbeatOn && !metro;
+  const downbeatActive = patternDownbeatOn && !timeOnly;
   // The session ends on an exhale (when the user pref is on): round the chosen
   // length UP to the end of an exhale phase (whole rounds for Nadi). `totalSec`
   // stays the user's raw pick; this derived value is what the timer runs and the
   // UI shows. Metronome is unaffected (no exhale to land on). Must use the SAME
   // timeline opts as the timer below so the end bell lands exactly on the exhale.
-  const endsOnExhale = prefs.useRounds && !metro;
+  const endsOnExhale = prefs.useRounds && !timeOnly;
   const effectiveTotalSec = useMemo(
     () =>
       prefs.useRounds
@@ -167,7 +172,7 @@ export default function BreathScreen() {
         "cycle of drawing prana in and letting it go. Finishing mid-inhale or on a " +
         "held breath leaves you activated, with the energy unsettled.\n\n" +
         "So you choose how many rounds to practice and the time shown is the result. " +
-        "(The Metronome has no breath phases, so it's set by total time instead.)",
+        "(The Metronome and Natural have no breath phases, so they're set by total time instead.)",
       [{ text: "Got it", style: "cancel" }],
     );
 
@@ -201,6 +206,7 @@ export default function BreathScreen() {
   const [breathSoundOn, setBreathSoundOn] = useState(false);
   const timer = useBreathTimer(pattern, effectiveTotalSec, {
     onClick: (c) => {
+      if (natural) return; // a plain countdown: no clicks
       if (c.kind === "inhale") setBreathSoundOn(true);
       getClickSound(clickId).play();
     },
@@ -236,7 +242,7 @@ export default function BreathScreen() {
         holdIn: pattern.holdIn,
         exhale: pattern.exhale,
         holdOut: pattern.holdOut,
-        rounds: metro || !prefs.useRounds ? null : sessionSecToRounds(pattern, effectiveTotalSec, { countDurationSec: 1 }),
+        rounds: timeOnly || !prefs.useRounds ? null : sessionSecToRounds(pattern, effectiveTotalSec, { countDurationSec: 1 }),
         click: clickId,
         downbeat: downbeatActive ? downbeatId : null,
         ambience: ambienceId,
@@ -371,7 +377,7 @@ export default function BreathScreen() {
   // setsPerRound cycles (Nadi: 2); the math mirrors the rounds picker so the
   // count lines up with the chosen session length.
   const rounds = useMemo(() => {
-    if (metro || !prefs.useRounds) return null;
+    if (timeOnly || !prefs.useRounds) return null;
     const cycleDur = cycleDurationSec(pattern, { countDurationSec: 1 });
     const sets = Math.max(1, Math.floor(pattern.setsPerRound ?? 1));
     const roundDur = sets * cycleDur;
@@ -380,7 +386,7 @@ export default function BreathScreen() {
     const elapsed = effectiveTotalSec - timer.view.totalRemaining;
     const current = Math.min(total, Math.max(1, Math.floor(elapsed / roundDur) + 1));
     return { current, total };
-  }, [metro, prefs.useRounds, pattern, effectiveTotalSec, timer.view.totalRemaining]);
+  }, [timeOnly, prefs.useRounds, pattern, effectiveTotalSec, timer.view.totalRemaining]);
 
   const persist = (over: Partial<Parameters<typeof storeData>[1]>) => {
     storeData(BREATH_DATA_KEY, {
@@ -446,9 +452,10 @@ export default function BreathScreen() {
       }}
       disabled={active}
       ambienceDisabled={ambienceLocked}
-      downbeatId={metro ? undefined : downbeatId}
+      showClick={!natural}
+      downbeatId={timeOnly ? undefined : downbeatId}
       onDownbeatChange={
-        metro
+        timeOnly
           ? undefined
           : (id) => {
               const next = { ...downbeatSoundByPattern, [patternId]: id };
@@ -462,7 +469,7 @@ export default function BreathScreen() {
 
   // Last item of the menu, just above Start (Jarvis: "move the downbeat check
   // box to above the start button near the bottom of the menu").
-  const downbeatToggle = metro ? null : (
+  const downbeatToggle = timeOnly ? null : (
     <TouchableOpacity
       testID="breath-downbeat-toggle"
       style={styles.downbeatToggle}
@@ -517,6 +524,7 @@ export default function BreathScreen() {
           view={timer.view}
           isRunning={timer.isRunning}
           metronome={metro}
+          natural={natural}
           countIn={countIn}
           tier={tier}
         />
@@ -588,7 +596,7 @@ export default function BreathScreen() {
       {/* Session length: with "Use rounds" on, real patterns pick a number of
           ROUNDS (always ends on an exhale). The metronome — and any pattern when
           "Use rounds" is off — use the plain time wheel instead. */}
-      {metro || !prefs.useRounds ? (
+      {timeOnly || !prefs.useRounds ? (
         <TimerPickerModal
           visible={showPicker}
           setIsVisible={setShowPicker}
@@ -626,7 +634,7 @@ export default function BreathScreen() {
             holdOut: pattern.holdOut,
             rounds: sessionSecToRounds(pattern, effectiveTotalSec, { countDurationSec: 1 }),
             // Working in minutes, or the metronome (no rounds): keep the length itself.
-            ...(metro || !prefs.useRounds ? { totalSec: effectiveTotalSec } : {}),
+            ...(timeOnly || !prefs.useRounds ? { totalSec: effectiveTotalSec } : {}),
           },
         })}
       />

@@ -71,12 +71,15 @@ export function BreathStageCenter({
   view,
   isRunning,
   metronome = false,
+  natural = false,
   countIn = null,
   tier = "regular",
 }: {
   view: BreathView;
   isRunning: boolean;
   metronome?: boolean;
+  /** Natural breath: no count and no lotus, just "Breathe naturally". */
+  natural?: boolean;
   countIn?: number | null;
   tier?: LayoutTier;
 }) {
@@ -90,7 +93,7 @@ export function BreathStageCenter({
   const centerH = tier === "compact" ? 132 : tier === "expanded" ? 248 : 160;
   // Breathe ring fills the larger tiers (and is the calming visual on iPad);
   // omitted on compact where space is scarce, and on the metronome (no phases).
-  const showRing = tier !== "compact" && !metronome && isRunning;
+  const showRing = tier !== "compact" && !metronome && !natural && isRunning;
   const ringSize = tier === "expanded" ? 236 : 150;
   return (
     <View style={[styles.center, { height: centerH }]}>
@@ -100,6 +103,8 @@ export function BreathStageCenter({
           <Text style={[styles.phase, { color: t.accentSoft, fontSize: phaseSize }]}>Begin in</Text>
           <Text style={[styles.count, { color: t.accentSoft, fontSize: countSize }]}>{countIn}</Text>
         </>
+      ) : isRunning && natural ? (
+        <Text style={[styles.phase, { fontSize: phaseSize }]}>Breathe naturally</Text>
       ) : isRunning ? (
         <>
           {!metronome && <Text style={[styles.phase, { fontSize: phaseSize }]}>{view.label}</Text>}
@@ -108,7 +113,7 @@ export function BreathStageCenter({
           </Text>
         </>
       ) : (
-        <Text style={styles.idle}>{metronome ? "Metronome" : "Breathe"}</Text>
+        <Text style={styles.idle}>{metronome ? "Metronome" : natural ? "Natural" : "Breathe"}</Text>
       )}
     </View>
   );

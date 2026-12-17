@@ -19,6 +19,7 @@ export function SoundOptions({
   onDownbeatChange,
   downbeatDisabled,
   ambienceDisabled,
+  showClick = true,
 }: {
   clickId: string;
   ambienceId: string;
@@ -32,20 +33,24 @@ export function SoundOptions({
   downbeatDisabled?: boolean;
   /** Greys the Ambience wheel: the pattern brings its own breath sound (Ujjayi). */
   ambienceDisabled?: boolean;
+  /** False hides the Click wheel (Natural has no clicks). */
+  showClick?: boolean;
 }) {
   const t = useBreathTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const showDownbeat = downbeatId !== undefined && onDownbeatChange !== undefined;
   return (
     <View style={styles.row}>
-      <WheelSelect
-        label="Click"
-        options={CLICK_SOUNDS}
-        selectedId={clickId}
-        onChange={onClickChange}
-        onSettle={(id) => getClickSound(id).play()}
-        disabled={disabled}
-      />
+      {showClick && (
+        <WheelSelect
+          label="Click"
+          options={CLICK_SOUNDS}
+          selectedId={clickId}
+          onChange={onClickChange}
+          onSettle={(id) => getClickSound(id).play()}
+          disabled={disabled}
+        />
+      )}
       {showDownbeat && (
         <WheelSelect
           label="Downbeat"

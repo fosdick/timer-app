@@ -157,6 +157,7 @@ export function sadhanaDetail(card: SadhanaCard): string {
       const b = card.breath;
       const length = b.totalSec !== undefined ? minutes(b.totalSec) : `${b.rounds} rounds`;
       if (b.patternId === "metronome") return `Pranayama · Metronome · ${length}`;
+      if (b.patternId === "natural") return `Pranayama · Natural · ${length}`;
       return `Pranayama · ${length} · ${b.inhale} in, ${b.holdIn} hold, ${b.exhale} out, ${b.holdOut} hold`;
     }
   }

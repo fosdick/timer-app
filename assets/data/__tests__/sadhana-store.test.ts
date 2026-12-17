@@ -83,6 +83,7 @@ describe("breath cards saved by length", () => {
     expect(sadhanaDetail(card(box))).toBe("Pranayama · 10 rounds · 4 in, 4 hold, 4 out, 4 hold");
     expect(sadhanaDetail(card({ ...box, totalSec: 420 }))).toBe("Pranayama · 7 min · 4 in, 4 hold, 4 out, 4 hold");
     expect(sadhanaDetail(card({ ...box, patternId: METRONOME.id, totalSec: 600 }))).toBe("Pranayama · Metronome · 10 min");
+    expect(sadhanaDetail(card({ ...box, patternId: "natural", totalSec: 300 }))).toBe("Pranayama · Natural · 5 min");
   });
 });
 

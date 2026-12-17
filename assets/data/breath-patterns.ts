@@ -53,6 +53,12 @@ export interface BreathPattern {
    * with one has fixed counts that match it.
    */
   breathSound?: "ocean-breath";
+  /**
+   * Natural breath: no counts, no clicks, no phases, just the countdown. A
+   * rest between other styles (and, later, a link when sets are chained).
+   * Only the session length matters; `inhale` is a long internal tick.
+   */
+  natural?: boolean;
 }
 
 export interface ResolvedPhase {
@@ -127,9 +133,24 @@ export const UJJAYI: BreathPattern = {
   breathSound: "ocean-breath",
 };
 
+// Natural — breathe as you will; a plain countdown. User, 2026-12-17: "this is
+// basically just a count down timer. it will be useful for the future when
+// pranayama sets are chained and natural is just a break point between other
+// styles." Fixed: there are no counts to edit.
+export const NATURAL: BreathPattern = {
+  id: "natural",
+  name: "Natural",
+  inhale: 60,
+  holdIn: 0,
+  exhale: 0,
+  holdOut: 0,
+  locked: true,
+  natural: true,
+};
+
 // Display order (user, 2026-06-22): Nadi Shodhana leads and is the default;
 // Metronome moves to the end (still present — "can not lose the metronome").
-// Ujjayi (2026-12-15) sits second.
+// Ujjayi (2026-12-15) sits second; Natural (2026-12-17) just before Metronome.
 export const BREATH_PATTERNS: BreathPattern[] = [
   NADI_SHODHANA,
   UJJAYI,
@@ -137,6 +158,7 @@ export const BREATH_PATTERNS: BreathPattern[] = [
   BOX,
   FOUR_SEVEN_EIGHT,
   VISAMAVRITTI,
+  NATURAL,
   METRONOME,
 ];
 
@@ -145,6 +167,15 @@ export const getPattern = (id: string): BreathPattern | undefined =>
 
 /** Metronome mode: a single uniform click interval, no phases/labels. */
 export const isMetronome = (p: BreathPattern): boolean => p.metronome === true;
+
+/** Natural breath: a plain countdown, no clicks or phases. */
+export const isNatural = (p: BreathPattern): boolean => p.natural === true;
+
+/**
+ * Set by time, not rounds: the patterns with no exhale to end on (Metronome,
+ * Natural). They keep the time wheel and never get downbeats.
+ */
+export const isTimeOnly = (p: BreathPattern): boolean => isMetronome(p) || isNatural(p);
 
 // ─── Editable counts ──────────────────────────────────────────────────────────
 
