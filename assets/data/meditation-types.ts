@@ -42,7 +42,7 @@ export const MEDITATION_TYPES: MeditationType[] = [
   {
     id: "japa",
     label: "Japa",
-    blurb: "Sit with a chanted mantra: one mala, 108 repetitions.",
+    blurb: "Sit with a chanted mantra: a mala of 108 repetitions, or several.",
     available: true,
   },
   {

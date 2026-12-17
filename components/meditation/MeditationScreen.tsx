@@ -424,9 +424,6 @@ export default function MeditationScreen() {
                     <Text style={styles.stepText}>+</Text>
                   </TouchableOpacity>
                 </View>
-                <Text testID="japa-length" style={styles.japaLength}>
-                  {`${malas * MALA} chants · ${formatJapaLength(sessionSec)}`}
-                </Text>
               </>
             ) : (
               <>
@@ -647,7 +644,6 @@ const makeStyles = (t: BreathTheme) =>
     chipText: { color: t.muted, fontSize: 14, textAlign: "center" },
     chipTextOn: { color: fixedColors.ink, fontWeight: "600" },
     blurb: { color: t.label, fontSize: 12, paddingTop: 2 },
-    japaLength: { color: t.muted, fontSize: 14, paddingTop: 2 },
     japaTime: { color: t.label, fontSize: 18, fontWeight: "300", fontVariant: ["tabular-nums"], marginTop: 2 },
 
     check: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: t.space.sm },
