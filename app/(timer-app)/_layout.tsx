@@ -12,6 +12,7 @@ import { useAppColors } from "@/components/user-preferences-context";
 import { ActiveTimerContext } from "@/components/active-timer-context";
 import { guardTabPress } from "@/assets/utils/tab-switch-guard";
 import { flushPendingSessions } from "@/assets/utils/use-session-log";
+import { RemoveAdsPromo } from "@/components/ads/remove-ads-promo";
 
 export default function TabLayout() {
   // Log any practice session cut off when the app was last killed. Done here,
@@ -106,6 +107,8 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
+      {/* Above the tabs, for 5 s when the app opens: the ads can be removed. */}
+      <RemoveAdsPromo />
       </SadhanaLaunchProvider>
       </SadhanaCardsProvider>
     </View>
