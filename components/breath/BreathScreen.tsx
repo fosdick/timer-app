@@ -545,12 +545,19 @@ export default function BreathScreen() {
           >
             {/* Compact: the style picker leads the setup sheet. */}
             {compact && patternPicker}
-            <CountEditors
-              pattern={pattern}
-              activeKind={undefined}
-              onChange={editCount}
-              disabled={active}
-            />
+            {natural ? (
+              // No counts: say what it is instead of showing its internal tick.
+              <Text testID="breath-natural-note" style={styles.naturalNote}>
+                Breathe as you will. Just the countdown.
+              </Text>
+            ) : (
+              <CountEditors
+                pattern={pattern}
+                activeKind={undefined}
+                onChange={editCount}
+                disabled={active}
+              />
+            )}
             {/* Compact: sounds round out the setup sheet, then the downbeat
                 checkbox, the last thing above Start. */}
             {compact && soundOptions}
@@ -719,4 +726,5 @@ const makeStyles = (t: BreathTheme) =>
   dbBoxOn: { backgroundColor: t.accentSoft, borderColor: t.accentSoft },
   dbTick: { color: t.bg, fontSize: 13, fontWeight: "900", lineHeight: 15 },
   dbLabel: { color: t.muted, fontSize: 14 },
+  naturalNote: { color: t.muted, fontSize: 16, textAlign: "center" },
 });
