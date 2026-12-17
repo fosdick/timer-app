@@ -116,7 +116,11 @@ export default function BreathScreen() {
   // Resolved sound ids for the selected pattern (fall back to the global defaults).
   const clickId = clickByPattern[patternId] ?? DEFAULT_CLICK_ID;
   const downbeatId = downbeatSoundByPattern[patternId] ?? DEFAULT_DOWNBEAT_ID;
-  const ambienceId = ambienceByPattern[patternId] ?? DEFAULT_AMBIENCE_ID;
+  // A pattern with its own breath sound (Ujjayi's ocean) takes no ambience:
+  // the two would play over each other. Ambience is "none" and its wheel is
+  // greyed out. The saved choice is kept, unused.
+  const ambienceLocked = !!getPattern(patternId)?.breathSound;
+  const ambienceId = ambienceLocked ? "none" : (ambienceByPattern[patternId] ?? DEFAULT_AMBIENCE_ID);
 
   // The counts/downbeat slide-up overlay covers the stage when open (idle) and
   // slides down out of view while a session runs.
@@ -441,6 +445,7 @@ export default function BreathScreen() {
         persist({ breathAmbienceByPattern: next });
       }}
       disabled={active}
+      ambienceDisabled={ambienceLocked}
       downbeatId={metro ? undefined : downbeatId}
       onDownbeatChange={
         metro
@@ -453,6 +458,25 @@ export default function BreathScreen() {
       }
       downbeatDisabled={!patternDownbeatOn}
     />
+  );
+
+  // Last item of the menu, just above Start (Jarvis: "move the downbeat check
+  // box to above the start button near the bottom of the menu").
+  const downbeatToggle = metro ? null : (
+    <TouchableOpacity
+      testID="breath-downbeat-toggle"
+      style={styles.downbeatToggle}
+      activeOpacity={0.7}
+      disabled={active}
+      onPress={() => setDownbeatEnabled(patternId, !patternDownbeatOn)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: patternDownbeatOn }}
+    >
+      <View style={[styles.dbBox, patternDownbeatOn && styles.dbBoxOn]}>
+        {patternDownbeatOn ? <Text style={styles.dbTick}>{"✓"}</Text> : null}
+      </View>
+      <Text style={styles.dbLabel}>Downbeat snap on each count</Text>
+    </TouchableOpacity>
   );
 
   return (
@@ -476,7 +500,7 @@ export default function BreathScreen() {
 
       {/* Round N of M directly under the total time — but only once a session is
           underway (running or counting in). Hidden while idle so the setup menu
-          (incl. the downbeat-snap checkbox) has the full height. */}
+          has the full height. */}
       {active && rounds ? <RoundsIndicator current={rounds.current} total={rounds.total} /> : null}
 
       {/* Center region: the live breathe display, with the counts slide-up over
@@ -519,32 +543,25 @@ export default function BreathScreen() {
               onChange={editCount}
               disabled={active}
             />
-            {!metro && (
-              <TouchableOpacity
-                style={styles.downbeatToggle}
-                activeOpacity={0.7}
-                onPress={() => setDownbeatEnabled(patternId, !patternDownbeatOn)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: patternDownbeatOn }}
-              >
-                <View style={[styles.dbBox, patternDownbeatOn && styles.dbBoxOn]}>
-                  {patternDownbeatOn ? <Text style={styles.dbTick}>{"✓"}</Text> : null}
-                </View>
-                <Text style={styles.dbLabel}>Downbeat snap on each count</Text>
-              </TouchableOpacity>
-            )}
-            {/* Compact: sounds round out the setup sheet. */}
+            {/* Compact: sounds round out the setup sheet, then the downbeat
+                checkbox, the last thing above Start. */}
             {compact && soundOptions}
+            {compact && downbeatToggle}
           </ScrollView>
         </Animated.View>
       </View>
 
       {/* On larger screens the controls stay on-screen below the stage; on
           compact they moved into the sheet above (Start reveals a focus view). */}
-      {!compact && (
-        <View style={styles.controls}>
+      {/* The whole menu goes once a session starts, count-in included, as on
+          the Meditation tab, and returns on Stop. It leaves the layout rather
+          than fading in place: kept, its height squeezed the stage so the
+          lotus and the Inhale / Exhale label were clipped. */}
+      {!compact && !active && (
+        <View testID="breath-controls" style={styles.controls}>
           {patternPicker}
           {soundOptions}
+          {downbeatToggle}
         </View>
       )}
 

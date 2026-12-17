@@ -18,6 +18,7 @@ export function SoundOptions({
   downbeatId,
   onDownbeatChange,
   downbeatDisabled,
+  ambienceDisabled,
 }: {
   clickId: string;
   ambienceId: string;
@@ -29,6 +30,8 @@ export function SoundOptions({
   onDownbeatChange?: (id: string) => void;
   /** Greys the Downbeat wheel when downbeats are toggled off for the pattern. */
   downbeatDisabled?: boolean;
+  /** Greys the Ambience wheel: the pattern brings its own breath sound (Ujjayi). */
+  ambienceDisabled?: boolean;
 }) {
   const t = useBreathTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
@@ -59,7 +62,8 @@ export function SoundOptions({
         options={AMBIENCES}
         selectedId={ambienceId}
         onChange={onAmbienceChange}
-        disabled={disabled}
+        disabled={disabled || ambienceDisabled}
+        muted={ambienceDisabled}
       />
     </View>
   );
