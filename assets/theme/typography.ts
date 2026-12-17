@@ -70,6 +70,10 @@ export function makeYogaTypography(accent: Accent, c: YogaColors): Record<string
     color: accent.muted,
     textAlign: "center" as const,
     letterSpacing: -2,
+    // Equal-width digits, so the clock holds still as it counts. The old
+    // per-tab countdown styles had this; it was lost when the three tabs moved
+    // to this shared style, and the clock started to twitch on every tick.
+    fontVariant: ["tabular-nums"],
   },
 
   // Current Time Display (1:39:19 PM)
