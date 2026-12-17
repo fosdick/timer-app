@@ -318,7 +318,13 @@ export default function MeditationScreen() {
               adjustsFontSizeToFit
               accessibilityLabel={running ? `Chant ${chantNow} of ${MALA}` : `${malas * MALA} chants`}
             >
-              {running ? `${chantNow} / ${MALA}` : malas > 1 ? `${malas} × ${MALA}` : `${MALA}`}
+              {running ? `${chantNow} / ${MALA}` : `${MALA}`}
+              {/* Several malas: a small "×3" suffix, not "3 × 108" at full size. Hidden at 1. */}
+              {!running && malas > 1 && (
+                <Text testID="japa-malas-suffix" style={{ fontSize: Math.round(timerSize * 0.32) }}>
+                  {` ×${malas}`}
+                </Text>
+              )}
             </Text>
             <Text testID="japa-time-left" style={[styles.japaTime, !timeLeftVisible && styles.hidden]}>
               {running ? `${formatClock(view.totalRemaining)} left` : formatJapaLength(sessionSec)}
