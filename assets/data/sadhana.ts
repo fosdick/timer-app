@@ -13,7 +13,7 @@
  * becoming a tool for that practice (docs/product-direction.md).
  */
 import { NADI_SHODHANA, roundsToSessionSec, type BreathPattern } from "./breath-patterns";
-import { MALA, formatJapaLength, getMantra, japaTotalSec } from "./japa";
+import { MALA, formatJapaLength, getMantra, japaTotalSec, normalizeMalas } from "./japa";
 import type { MeditationTypeId } from "./meditation-types";
 import type { YogaSoundId } from "@/components/timer-settings-panel";
 import { getYogaBreathSound, type YogaBreathSoundId } from "./yoga-breath-sounds";
@@ -47,6 +47,8 @@ export interface MeditationSetup {
   totalSec: number;
   /** Japa only: which mantra. Its length is the mala, so totalSec is what that came to. */
   mantraId?: string;
+  /** Japa only: how many malas (1 if absent: cards saved before repeats). */
+  malas?: number;
 }
 
 export interface BreathSetup {
@@ -148,7 +150,9 @@ export function sadhanaDetail(card: SadhanaCard): string {
       const m = card.meditation;
       if (m.typeId === "japa") {
         const mantra = getMantra(m.mantraId);
-        return `Japa · ${mantra.label} · ${MALA} · ${formatJapaLength(japaTotalSec(mantra))}`;
+        const malas = normalizeMalas(m.malas);
+        const count = malas === 1 ? `${MALA}` : `${malas} × ${MALA}`;
+        return `Japa · ${mantra.label} · ${count} · ${formatJapaLength(japaTotalSec(mantra, malas))}`;
       }
       const kind = m.typeId.charAt(0).toUpperCase() + m.typeId.slice(1);
       return `Meditation · ${kind} · ${minutes(m.totalSec)}`;

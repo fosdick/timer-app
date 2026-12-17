@@ -1,7 +1,13 @@
 import {
   JAPA_LEAD_SEC,
   MALA,
+  MALA_TURN_SEC,
   MANTRAS,
+  MAX_MALAS,
+  japaPosition,
+  malasLabel,
+  normalizeMalas,
+  turnBellSec,
   chantStartSec,
   chantsBegun,
   formatJapaLength,
@@ -75,5 +81,53 @@ describe("the count", () => {
   it("stops at 108", () => {
     expect(chantsBegun(shiva, japaTotalSec(shiva))).toBe(MALA);
     expect(chantsBegun(shiva, 99999)).toBe(MALA);
+  });
+});
+
+describe("several malas", () => {
+  const m = shiva;
+  const span = MALA * m.cycleSec + MALA_TURN_SEC;
+
+  it("one mala is the same sit as before", () => {
+    expect(japaTotalSec(m, 1)).toBeCloseTo(japaTotalSec(m), 9);
+    expect(chantStartSec(m, 107)).toBeCloseTo(JAPA_LEAD_SEC + 107 * m.cycleSec, 9);
+  });
+
+  it("adds a mala and a turn for each repeat", () => {
+    expect(japaTotalSec(m, 3)).toBeCloseTo(JAPA_LEAD_SEC + 3 * MALA * m.cycleSec + 2 * MALA_TURN_SEC, 9);
+    expect(formatJapaLength(japaTotalSec(m, 3))).toBe("31 min 24 s");
+  });
+
+  it("rings the bell as a mala ends, and the next mala starts after the quiet", () => {
+    const end1 = JAPA_LEAD_SEC + MALA * m.cycleSec;
+    expect(turnBellSec(m, 1)).toBeCloseTo(end1, 9);
+    expect(chantStartSec(m, MALA)).toBeCloseTo(end1 + MALA_TURN_SEC, 9);
+    expect(turnBellSec(m, 2)).toBeCloseTo(JAPA_LEAD_SEC + 2 * MALA * m.cycleSec + MALA_TURN_SEC, 9);
+    expect(chantStartSec(m, 2 * MALA)).toBeCloseTo(JAPA_LEAD_SEC + 2 * span, 9);
+  });
+
+  it("counts each mala from 1 to 108, holding at 108 through the turn", () => {
+    expect(japaPosition(m, 0, 3)).toEqual({ mala: 1, chant: 0 });
+    expect(japaPosition(m, JAPA_LEAD_SEC, 3)).toEqual({ mala: 1, chant: 1 });
+    expect(japaPosition(m, turnBellSec(m, 1) + 1, 3)).toEqual({ mala: 1, chant: 108 });
+    expect(japaPosition(m, chantStartSec(m, MALA), 3)).toEqual({ mala: 2, chant: 1 });
+    expect(japaPosition(m, japaTotalSec(m, 3) + 10, 3)).toEqual({ mala: 3, chant: 108 });
+    expect(chantsBegun(m, japaTotalSec(m, 3), 3)).toBe(3 * MALA);
+  });
+
+  it("every chant starts when the count says it has begun", () => {
+    for (let k = 0; k < 3 * MALA; k++) {
+      expect(chantsBegun(m, chantStartSec(m, k), 3)).toBe(k + 1);
+    }
+  });
+
+  it("keeps the count to whole malas, 1 to MAX_MALAS", () => {
+    expect(normalizeMalas(undefined)).toBe(1);
+    expect(normalizeMalas("3")).toBe(1);
+    expect(normalizeMalas(0)).toBe(1);
+    expect(normalizeMalas(2.6)).toBe(3);
+    expect(normalizeMalas(99)).toBe(MAX_MALAS);
+    expect(malasLabel(1)).toBe("1 mala");
+    expect(malasLabel(4)).toBe("4 malas");
   });
 });

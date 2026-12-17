@@ -35,12 +35,16 @@ import {
   DEFAULT_MANTRA,
   MALA,
   MANTRAS,
+  MAX_MALAS,
   chantStartSec,
-  chantsBegun,
   formatJapaLength,
   getMantra,
+  japaPosition,
   japaTotalSec,
+  malasLabel,
+  normalizeMalas,
   takeIndex,
+  turnBellSec,
   type MantraId,
 } from "@/assets/data/japa";
 import { fixedColors } from "@/assets/theme/accent";
@@ -95,6 +99,7 @@ export default function MeditationScreen() {
 
   const [typeId, setTypeId] = useState<MeditationTypeId>(DEFAULT_MEDITATION_TYPE);
   const [mantraId, setMantraId] = useState<MantraId>(DEFAULT_MANTRA);
+  const [malas, setMalas] = useState(1);
   const [totalSec, setTotalSec] = useState<number>(DEFAULT_MEDITATION_SEC);
   const [chime, setChime] = useState<ChimeMode>("off");
   const [visual, setVisual] = useState<Visual>("lotus");
@@ -110,7 +115,7 @@ export default function MeditationScreen() {
   const mantra = useMemo(() => getMantra(mantraId), [mantraId]);
   // Japa's length is the mala; its count marks the way, so no mid-session chime
   // over the voice.
-  const sessionSec = isJapa ? japaTotalSec(mantra) : totalSec;
+  const sessionSec = isJapa ? japaTotalSec(mantra, malas) : totalSec;
   const config: MeditationConfig = useMemo(
     () => ({ totalSec: sessionSec, chime: isJapa ? "off" : chime, pulseSec: type.pulseSec }),
     [sessionSec, isJapa, chime, type.pulseSec],
@@ -136,7 +141,7 @@ export default function MeditationScreen() {
     meta: () => ({
       name: isJapa ? `Japa · ${mantra.label}` : type.label,
       plannedSec: sessionSec,
-      settings: { typeId, totalSec: sessionSec, visual, showClock, ...(isJapa ? { mantraId } : { chime }) },
+      settings: { typeId, totalSec: sessionSec, visual, showClock, ...(isJapa ? { mantraId, malas } : { chime }) },
       sadhana: sadhanaCard.current,
     }),
   });
@@ -187,8 +192,10 @@ export default function MeditationScreen() {
     stop();
     sadhanaCard.current = { id: card.id, name: card.name };
     setTypeId(card.meditation.typeId);
-    if (card.meditation.typeId === "japa") setMantraId(getMantra(card.meditation.mantraId).id);
-    else setTotalSec(card.meditation.totalSec);
+    if (card.meditation.typeId === "japa") {
+      setMantraId(getMantra(card.meditation.mantraId).id);
+      setMalas(normalizeMalas(card.meditation.malas));
+    } else setTotalSec(card.meditation.totalSec);
     setSadhanaStart(true);
   });
   useEffect(() => {
@@ -220,10 +227,12 @@ export default function MeditationScreen() {
   }, [running, config]);
 
   // Japa: each chant on its beat. Timed from the start of the sit, not from the
-  // previous chant, so 108 small timer delays never add up to drift.
+  // previous chant, so 108 small timer delays never add up to drift. Between
+  // malas, the start bell marks the turn, then a short quiet (MALA_TURN_SEC).
   useEffect(() => {
     if (!running || !isJapa) return;
     const startedAt = Date.now();
+    const total = malas * MALA;
     let k = 0;
     let id: ReturnType<typeof setTimeout>;
     const next = () => {
@@ -231,13 +240,21 @@ export default function MeditationScreen() {
       id = setTimeout(() => {
         japa.play(takeIndex(mantra, k));
         k += 1;
-        if (k < MALA) next();
+        if (k < total) next();
       }, Math.max(0, due - Date.now()));
     };
     next();
-    return () => clearTimeout(id);
-  }, [running, isJapa, mantra, japa]);
-  const chantNow = chantsBegun(mantra, view.elapsed);
+    const bells: ReturnType<typeof setTimeout>[] = [];
+    for (let j = 1; j < malas; j++) {
+      const due = startedAt + turnBellSec(mantra, j) * 1000;
+      bells.push(setTimeout(playStart, Math.max(0, due - Date.now())));
+    }
+    return () => {
+      clearTimeout(id);
+      bells.forEach(clearTimeout);
+    };
+  }, [running, isJapa, mantra, malas, japa]);
+  const { mala: malaNow, chant: chantNow } = japaPosition(mantra, view.elapsed, malas);
 
   // ── Motion ─────────────────────────────────────────────────────────────────
   const slide = useRef(new Animated.Value(0)).current;
@@ -285,15 +302,23 @@ export default function MeditationScreen() {
       <View style={[styles.header, !headerVisible && styles.hidden]}>
         {isJapa ? (
           <>
-            <Text style={typography.timerLabel}>{running ? "Chant" : "One mala"}</Text>
+            <Text testID="japa-label" style={typography.timerLabel}>
+              {running
+                ? malas > 1
+                  ? `Mala ${malaNow} of ${malas}`
+                  : "Chant"
+                : malas > 1
+                  ? malasLabel(malas)
+                  : "One mala"}
+            </Text>
             <Text
               testID="japa-count"
               style={[typography.timerCountdown, { fontSize: timerSize }]}
               numberOfLines={1}
               adjustsFontSizeToFit
-              accessibilityLabel={running ? `Chant ${chantNow} of ${MALA}` : `${MALA} chants`}
+              accessibilityLabel={running ? `Chant ${chantNow} of ${MALA}` : `${malas * MALA} chants`}
             >
-              {running ? `${chantNow} / ${MALA}` : `${MALA}`}
+              {running ? `${chantNow} / ${MALA}` : malas > 1 ? `${malas} × ${MALA}` : `${MALA}`}
             </Text>
             <Text testID="japa-time-left" style={[styles.japaTime, !timeLeftVisible && styles.hidden]}>
               {running ? `${formatClock(view.totalRemaining)} left` : formatJapaLength(sessionSec)}
@@ -372,8 +397,35 @@ export default function MeditationScreen() {
                   ))}
                 </View>
                 <Text style={styles.section}>LENGTH</Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity
+                    testID="japa-malas-minus"
+                    style={[styles.stepBtn, malas <= 1 && styles.chipOff]}
+                    disabled={malas <= 1}
+                    activeOpacity={0.7}
+                    onPress={() => setMalas((n) => normalizeMalas(n - 1))}
+                    accessibilityRole="button"
+                    accessibilityLabel="One mala fewer"
+                  >
+                    <Text style={styles.stepText}>−</Text>
+                  </TouchableOpacity>
+                  <Text testID="japa-malas" style={styles.stepValue} accessibilityLabel={malasLabel(malas)}>
+                    {malasLabel(malas)}
+                  </Text>
+                  <TouchableOpacity
+                    testID="japa-malas-plus"
+                    style={[styles.stepBtn, malas >= MAX_MALAS && styles.chipOff]}
+                    disabled={malas >= MAX_MALAS}
+                    activeOpacity={0.7}
+                    onPress={() => setMalas((n) => normalizeMalas(n + 1))}
+                    accessibilityRole="button"
+                    accessibilityLabel="One mala more"
+                  >
+                    <Text style={styles.stepText}>+</Text>
+                  </TouchableOpacity>
+                </View>
                 <Text testID="japa-length" style={styles.japaLength}>
-                  {`${MALA} chants · ${formatJapaLength(sessionSec)}`}
+                  {`${malas * MALA} chants · ${formatJapaLength(sessionSec)}`}
                 </Text>
               </>
             ) : (
@@ -477,7 +529,11 @@ export default function MeditationScreen() {
         hidden={active}
         card={() =>
           isJapa
-            ? { name: mantra.label, tab: "meditation", meditation: { typeId, totalSec: sessionSec, mantraId } }
+            ? {
+                name: malas > 1 ? `${mantra.label} ×${malas}` : mantra.label,
+                tab: "meditation",
+                meditation: { typeId, totalSec: sessionSec, mantraId, malas },
+              }
             : {
                 name: `${type.label} ${Number.isInteger(totalSec / 60) ? `${totalSec / 60} min` : `${Math.round(totalSec / 60)} min`}`,
                 tab: "meditation",
@@ -573,6 +629,19 @@ const makeStyles = (t: BreathTheme) =>
     },
     chipNarrow: { flexBasis: "18%", paddingHorizontal: 2 },
     chipWide: { flexBasis: "45%" },
+    // Japa's "−  3 malas  +" repeat control.
+    stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: t.space.md },
+    stepBtn: {
+      width: 44,
+      height: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: t.line,
+      borderRadius: t.radius,
+    },
+    stepText: { color: t.label, fontSize: 22, lineHeight: 24 },
+    stepValue: { color: fixedColors.ink, fontSize: 16, minWidth: 80, textAlign: "center", fontVariant: ["tabular-nums"] },
     chipOn: { borderColor: t.label },
     chipOff: { opacity: 0.35 },
     chipText: { color: t.muted, fontSize: 14, textAlign: "center" },

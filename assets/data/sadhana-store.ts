@@ -32,6 +32,7 @@ const FIRST_STARTERS = ["cacao", "vagus-tone-reset", "nadi-shodhana"];
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const optStr = (v: unknown) => v === undefined || typeof v === "string";
+const optNum = (v: unknown) => v === undefined || isNum(v);
 
 /** Whether a stored value is a card this version can launch. */
 export function isValidCard(c: unknown): c is SadhanaCard {
@@ -47,7 +48,7 @@ export function isValidCard(c: unknown): c is SadhanaCard {
     }
     case "meditation": {
       const m = card.meditation as Record<string, unknown> | undefined;
-      return !!m && typeof m.typeId === "string" && isNum(m.totalSec) && optStr(m.mantraId);
+      return !!m && typeof m.typeId === "string" && isNum(m.totalSec) && optStr(m.mantraId) && optNum(m.malas);
     }
     case "breath": {
       const b = card.breath as Record<string, unknown> | undefined;

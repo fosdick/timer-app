@@ -162,4 +162,18 @@ describe("japa cards", () => {
     expect(isValidCard({ ...card, meditation: { typeId: "japa", totalSec: 600 } })).toBe(true);
     expect(isValidCard({ ...card, meditation: { ...card.meditation, mantraId: 7 } })).toBe(false);
   });
+
+  it("show the number of malas when there is more than one", () => {
+    expect(sadhanaDetail({ ...card, meditation: { ...card.meditation, malas: 3 } })).toBe(
+      "Japa · Om Namah Shivaya · 3 × 108 · 31 min 24 s",
+    );
+    expect(sadhanaDetail({ ...card, meditation: { ...card.meditation, malas: 1 } })).toBe(
+      "Japa · Om Namah Shivaya · 108 · 10 min 27 s",
+    );
+  });
+
+  it("are valid with a number of malas, but not with one that isn't a number", () => {
+    expect(isValidCard({ ...card, meditation: { ...card.meditation, malas: 3 } })).toBe(true);
+    expect(isValidCard({ ...card, meditation: { ...card.meditation, malas: "3" } })).toBe(false);
+  });
 });
