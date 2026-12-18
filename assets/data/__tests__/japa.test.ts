@@ -14,6 +14,8 @@ import {
   getMantra,
   japaTotalSec,
   takeIndex,
+  japaResumeSec,
+  nextChantIndex,
 } from "../japa";
 
 const shiva = getMantra("om-namah-shivaya");
@@ -129,5 +131,36 @@ describe("several malas", () => {
     expect(normalizeMalas(99)).toBe(MAX_MALAS);
     expect(malasLabel(1)).toBe("1 mala");
     expect(malasLabel(4)).toBe("4 malas");
+  });
+});
+
+describe("resuming a paused sit (Stop pauses, as on Pranayama)", () => {
+  const m = MANTRAS[0];
+  const lead = chantStartSec(m, 0);
+
+  it("picks up in the lead-in where it stopped, before any chant", () => {
+    expect(japaResumeSec(m, lead / 2)).toBe(lead / 2);
+    expect(nextChantIndex(m, lead / 2)).toBe(0);
+  });
+
+  it("goes back to the start of the chant it was stopped in, so it is heard whole", () => {
+    const mid = chantStartSec(m, 5) + m.cycleSec / 2;
+    expect(japaResumeSec(m, mid)).toBe(chantStartSec(m, 5));
+    expect(nextChantIndex(m, japaResumeSec(m, mid))).toBe(5);
+  });
+
+  it("keeps the bead count the same across the pause", () => {
+    const mid = chantStartSec(m, 40) + m.cycleSec * 0.7;
+    expect(japaPosition(m, japaResumeSec(m, mid)).chant).toBe(japaPosition(m, mid).chant);
+  });
+
+  it("in the quiet between malas, waits there and the next mala's first chant comes next", () => {
+    const quiet = turnBellSec(m, 1) + 0.5;
+    expect(japaResumeSec(m, quiet, 2)).toBe(quiet);
+    expect(nextChantIndex(m, quiet, 2)).toBe(MALA);
+  });
+
+  it("never points past the last chant", () => {
+    expect(nextChantIndex(m, japaTotalSec(m, 1) + 10)).toBe(MALA);
   });
 });

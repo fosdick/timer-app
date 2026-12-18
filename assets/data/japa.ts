@@ -123,6 +123,26 @@ export function chantsBegun(m: Mantra, elapsed: number, malas = 1): number {
   return j * MALA + Math.min(MALA, Math.floor(within / m.cycleSec + 1e-9) + 1);
 }
 
+/**
+ * Where a paused Japa sit picks up: the start of the chant it was stopped in,
+ * so that chant is heard whole on Start. Stopped in the lead-in or a turn's
+ * quiet, it picks up where it stopped. (Stop pauses: "let's match meditate with
+ * a resume like pranayama" — user, 2026-12-17.)
+ */
+export function japaResumeSec(m: Mantra, elapsed: number, malas = 1): number {
+  const begun = chantsBegun(m, elapsed, malas);
+  if (begun === 0) return elapsed;
+  const start = chantStartSec(m, begun - 1);
+  return elapsed < start + m.cycleSec ? start : elapsed;
+}
+
+/** The first chant (0-based) due at or after `elapsed`: where a resumed sit's chanting picks up. */
+export function nextChantIndex(m: Mantra, elapsed: number, malas = 1): number {
+  let k = chantsBegun(m, elapsed, malas);
+  if (k > 0 && chantStartSec(m, k - 1) >= elapsed - 1e-6) k -= 1;
+  return Math.min(k, malas * MALA);
+}
+
 /** Where a sit is: which mala (1-based) and which chant of it (0 to 108). */
 export function japaPosition(
   m: Mantra,

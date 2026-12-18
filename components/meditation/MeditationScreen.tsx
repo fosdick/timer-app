@@ -40,8 +40,10 @@ import {
   formatJapaLength,
   getMantra,
   japaPosition,
+  japaResumeSec,
   japaTotalSec,
   malasLabel,
+  nextChantIndex,
   normalizeMalas,
   takeIndex,
   turnBellSec,
@@ -82,6 +84,10 @@ const LOTUS_HALF_MS = VAGUS_PULSE_SEC * 1000;
  * - the setup sheet covers the center and slides away on Start;
  * - Start runs the count-in ("Begin in N", from User Preferences), then the start
  *   bell; the end bell sounds when time is up.
+ * - Stop pauses, as on Pranayama: Start then carries on at once, with no count-in
+ *   and no bell, and the button still reads Start ("let's match meditate with a
+ *   resume like pranayama. keep in mind that it never reads resume" — user,
+ *   2026-12-17). Choosing a type, mantra, length or mala count starts fresh.
  * While sitting the center is the chosen visual: the lotus, opening over 6 s and
  * closing over 6 s, or a candle flame to gaze at (trataka).
  *
@@ -116,28 +122,54 @@ export default function MeditationScreen() {
   // Japa's length is the mala; its count marks the way, so no mid-session chime
   // over the voice.
   const sessionSec = isJapa ? japaTotalSec(mantra, malas) : totalSec;
+  const isJapaRef = useRef(isJapa);
+  isJapaRef.current = isJapa;
+  const mantraRef = useRef(mantra);
+  mantraRef.current = mantra;
+  const malasRef = useRef(malas);
+  malasRef.current = malas;
   const config: MeditationConfig = useMemo(
     () => ({ totalSec: sessionSec, chime: isJapa ? "off" : chime, pulseSec: type.pulseSec }),
     [sessionSec, isJapa, chime, type.pulseSec],
   );
   const [view, setView] = useState<MeditationView>(() => meditationView(0, 0, config));
   const active = running || countIn !== null;
+  const sadhanaCard = useRef<{ id: string; name: string } | null>(null);
+  // Seconds already sat before the current run; a paused sit resumes from here.
+  const bankedSec = useRef(0);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const runningRef = useRef(running);
+  runningRef.current = running;
+  const paused = !active && view.elapsed > 0 && !view.finished;
 
-  // Idle shows the chosen length; a new length resets the display.
+  // Back to the beginning: the display shows the chosen length again.
+  const configRef = useRef(config);
+  configRef.current = config;
+  const fresh = useCallback(() => {
+    bankedSec.current = 0;
+    setView(meditationView(0, 0, configRef.current));
+  }, []);
+
+  // A new type, mantra, length or mala count starts fresh, ending a paused sit.
+  // A Sadhana card's settings arrive with its start, so its name is kept then.
+  const sadhanaStartRef = useRef(sadhanaStart);
+  sadhanaStartRef.current = sadhanaStart;
   useEffect(() => {
-    if (!active) setView(meditationView(0, 0, config));
-  }, [config, active]);
+    fresh();
+    if (!sadhanaStartRef.current) sadhanaCard.current = null;
+  }, [config, typeId, mantraId, fresh]);
 
   useAmbience(type.ambienceId ? getAmbience(type.ambienceId).asset : null, running);
   const japa = useJapaPlayer(isJapa ? mantra : null);
 
-  // Practice log: the sit is the session (not the count-in). There's no pause
-  // here — Stop ends it. `sadhanaCard` names the card that started it, if any.
-  const sadhanaCard = useRef<{ id: string; name: string } | null>(null);
+  // Practice log: the sit is the session (not the count-in). Stop pauses and
+  // keeps it open; starting fresh or finishing ends it. `sadhanaCard` names the
+  // card that started it, if any.
   useSessionLog("meditation", {
     active: running,
     finished: view.finished,
-    atRest: !running,
+    atRest: !running && view.elapsed === 0,
     meta: () => ({
       name: isJapa ? `Japa · ${mantra.label}` : type.label,
       plannedSec: sessionSec,
@@ -161,6 +193,9 @@ export default function MeditationScreen() {
   }, []);
 
   const onPressStart = () => {
+    // A paused sit carries on at once: no count-in, no start bell.
+    if (paused) return setRunning(true);
+    fresh();
     if (!prefs.countInEnabled) return begin();
     let remaining = prefs.countInSec;
     setCountIn(remaining);
@@ -175,14 +210,21 @@ export default function MeditationScreen() {
     }, 1000);
   };
 
+  // Stop pauses. Japa goes back to the start of the chant it cut off, so that
+  // chant is heard whole on Start.
   const stop = useCallback(() => {
     stopCountIn();
+    const v = viewRef.current;
+    if (runningRef.current && !v.finished && v.elapsed > 0) {
+      const at = isJapaRef.current ? japaResumeSec(mantraRef.current, v.elapsed, malasRef.current) : v.elapsed;
+      bankedSec.current = at;
+      setView(meditationView(at, at, configRef.current));
+    }
     setRunning(false);
     japa.stopAll();
-    sadhanaCard.current = null;
   }, [stopCountIn, japa]);
 
-  // Leaving the tab (e.g. a confirmed tab switch) ends the sit, as on Pranayama.
+  // Leaving the tab (e.g. a confirmed tab switch) pauses the sit, as on Pranayama.
   useFocusEffect(useCallback(() => () => stop(), [stop]));
 
   // Sadhana: a card sets the type and length, then starts the sit through
@@ -190,6 +232,7 @@ export default function MeditationScreen() {
   // so a card never changes what the tab shows next time.
   useSadhanaRequest("meditation", true, (card) => {
     stop();
+    fresh();
     sadhanaCard.current = { id: card.id, name: card.name };
     setTypeId(card.meditation.typeId);
     if (card.meditation.typeId === "japa") {
@@ -208,8 +251,9 @@ export default function MeditationScreen() {
   // ── The sit ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!running) return;
-    const startedAt = Date.now();
-    let prev = 0;
+    const base = bankedSec.current;
+    const startedAt = Date.now() - base * 1000;
+    let prev = base;
     const id = setInterval(() => {
       const elapsed = (Date.now() - startedAt) / 1000;
       const v = meditationView(elapsed, prev, config);
@@ -219,6 +263,7 @@ export default function MeditationScreen() {
       else if (v.cue === "pulse") getClickSound(DEFAULT_CLICK_ID).play();
       if (v.finished) {
         playEndChime();
+        bankedSec.current = 0;
         setRunning(false);
         sadhanaCard.current = null; // the log read it when the sit began
       }
@@ -231,9 +276,11 @@ export default function MeditationScreen() {
   // malas, the start bell marks the turn, then a short quiet (MALA_TURN_SEC).
   useEffect(() => {
     if (!running || !isJapa) return;
-    const startedAt = Date.now();
+    const base = bankedSec.current;
+    const startedAt = Date.now() - base * 1000;
     const total = malas * MALA;
-    let k = 0;
+    let k = nextChantIndex(mantra, base, malas);
+    if (k >= total) return;
     let id: ReturnType<typeof setTimeout>;
     const next = () => {
       const due = startedAt + chantStartSec(mantra, k) * 1000;
@@ -246,6 +293,7 @@ export default function MeditationScreen() {
     next();
     const bells: ReturnType<typeof setTimeout>[] = [];
     for (let j = 1; j < malas; j++) {
+      if (turnBellSec(mantra, j) < base) continue; // rung before the pause
       const due = startedAt + turnBellSec(mantra, j) * 1000;
       bells.push(setTimeout(playStart, Math.max(0, due - Date.now())));
     }
@@ -379,7 +427,10 @@ export default function MeditationScreen() {
                   label={m.label}
                   on={m.id === typeId}
                   disabled={!m.available}
-                  onPress={() => setTypeId(m.id)}
+                  onPress={() => {
+                    setTypeId(m.id);
+                    fresh();
+                  }}
                   styles={styles}
                 />
               ))}
@@ -396,7 +447,10 @@ export default function MeditationScreen() {
                       testID={`japa-mantra-${m.id}`}
                       label={m.label}
                       on={m.id === mantraId}
-                      onPress={() => setMantraId(m.id)}
+                      onPress={() => {
+                        setMantraId(m.id);
+                        fresh();
+                      }}
                       wide
                       styles={styles}
                     />
@@ -441,7 +495,10 @@ export default function MeditationScreen() {
                       testID={`meditation-length-${sec}`}
                       label={presetLabel(sec)}
                       on={sec === totalSec}
-                      onPress={() => setTotalSec(sec)}
+                      onPress={() => {
+                        setTotalSec(sec);
+                        fresh();
+                      }}
                       narrow
                       styles={styles}
                     />
@@ -517,7 +574,10 @@ export default function MeditationScreen() {
         initialValue={getTimeParts(totalSec)}
         onConfirm={(p) => {
           const sec = p.hours * 3600 + p.minutes * 60 + p.seconds;
-          if (sec > 0) setTotalSec(sec);
+          if (sec > 0) {
+            setTotalSec(sec);
+            fresh();
+          }
           setShowPicker(false);
         }}
         modalTitle="Session length"
