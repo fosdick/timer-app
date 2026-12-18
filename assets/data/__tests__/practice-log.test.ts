@@ -229,15 +229,15 @@ describe("totals by tab", () => {
 
   it("counts sessions and time per tab, always all three, in tab order", () => {
     expect(totalsByKind(log, "2026-12-14", 14)).toEqual([
-      { kind: "yoga", sessions: 2, totalSec: 1800 },
-      { kind: "breath", sessions: 1, totalSec: 300 },
-      { kind: "meditation", sessions: 0, totalSec: 0 },
+      { kind: "yoga", sessions: 2, totalSec: 1800, days: 2 },
+      { kind: "breath", sessions: 1, totalSec: 300, days: 1 },
+      { kind: "meditation", sessions: 0, totalSec: 0, days: 0 },
     ]);
   });
 
   it("follows the window", () => {
-    expect(totalsByKind(log, "2026-12-14", 3)[0]).toEqual({ kind: "yoga", sessions: 1, totalSec: 1200 });
-    expect(totalsByKind(log, "2026-12-14", 60)[2]).toEqual({ kind: "meditation", sessions: 1, totalSec: 900 });
+    expect(totalsByKind(log, "2026-12-14", 3)[0]).toEqual({ kind: "yoga", sessions: 1, totalSec: 1200, days: 1 });
+    expect(totalsByKind(log, "2026-12-14", 60)[2]).toEqual({ kind: "meditation", sessions: 1, totalSec: 900, days: 1 });
   });
 
   it("is all zeros for an empty log", () => {

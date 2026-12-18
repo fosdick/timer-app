@@ -13,6 +13,7 @@ import {
   totalsByKind,
   type KindTotal,
 } from "@/assets/data/practice-log";
+import { goalDaysForSpan, goalSecForSpan, type PracticeGoals } from "@/assets/data/practice-goals";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { useAccent, useAppColors, useUserPreferences } from "@/components/user-preferences-context";
 import { useBreathTheme } from "@/components/breath/breath-theme";
@@ -31,7 +32,7 @@ export function PracticeHistory() {
   const bt = useBreathTheme();
   const [log, setLog] = useState<PracticeLog>(emptyLog());
   const [limit, setLimit] = useState(PAGE);
-  const span = useUserPreferences().prefs.frequencyWindowDays;
+  const { frequencyWindowDays: span, practiceGoals } = useUserPreferences().prefs;
 
   useFocusEffect(
     useCallback(() => {
@@ -64,7 +65,7 @@ export function PracticeHistory() {
             Last {span} days: practised on {summary.days} {summary.days === 1 ? "day" : "days"}
             {summary.totalSec > 0 ? ` · ${formatDuration(summary.totalSec)}` : ""}
           </Text>
-          <KindBars totals={byKind} />
+          <KindBars totals={byKind} goals={practiceGoals} span={span} />
 
           {days.map((day) => (
             <View key={day.localDate} style={styles.day}>
@@ -117,15 +118,18 @@ export function PracticeHistory() {
 }
 
 /**
- * One row per tab: its name, a bar for the time practised (longest tab = full
- * width), and the sessions and time written out, so the numbers never depend on
- * reading the bar. One measure, one colour: the accent's slider-track pair.
+ * One row per tab: its name, a bar for the time practised, and the sessions and
+ * time written out, so the numbers never depend on reading the bar. One measure,
+ * one colour: the accent's slider-track pair. The tab's goal (Goals, above),
+ * scaled to the same window, is a tick on the rail and a line of text; the
+ * longest of any time or goal is full width, so bars and ticks share one scale.
  */
-function KindBars({ totals }: { totals: KindTotal[] }) {
+function KindBars({ totals, goals, span }: { totals: KindTotal[]; goals: PracticeGoals; span: number }) {
   const accent = useAccent();
   const c = useAppColors();
   const bt = useBreathTheme();
-  const max = Math.max(...totals.map((t) => t.totalSec), 1);
+  const goalSec = (t: KindTotal) => goalSecForSpan(goals[t.kind], span);
+  const max = Math.max(...totals.map((t) => Math.max(t.totalSec, goalSec(t))), 1);
   return (
     <View style={styles.bars} testID="practice-summary">
       {totals.map((t) => (
@@ -135,12 +139,18 @@ function KindBars({ totals }: { totals: KindTotal[] }) {
           accessible
           accessibilityLabel={`${KIND_LABEL[t.kind]}: ${t.sessions} ${t.sessions === 1 ? "session" : "sessions"}${
             t.sessions ? `, ${formatDuration(t.totalSec)}` : ""
-          }`}
+          }${goalSec(t) > 0 ? `. ${goalText(t)}` : ""}`}
         >
           <Text style={[styles.barLabel, { color: c.headerLiteShade }]}>{KIND_LABEL[t.kind]}</Text>
           <View style={[styles.rail, { backgroundColor: accent.trackOff }]}>
             {t.totalSec > 0 ? (
               <View style={[styles.fill, { width: `${Math.max(3, (t.totalSec / max) * 100)}%`, backgroundColor: accent.track }]} />
+            ) : null}
+            {goalSec(t) > 0 ? (
+              <View
+                testID={`goal-tick-${t.kind}`}
+                style={[styles.tick, { left: `${Math.min(100, (goalSec(t) / max) * 100)}%`, backgroundColor: accent.bright }]}
+              />
             ) : null}
           </View>
           <Text style={[styles.barValue, { color: bt.muted }]} numberOfLines={1}>
@@ -148,17 +158,29 @@ function KindBars({ totals }: { totals: KindTotal[] }) {
               ? "none"
               : `${t.sessions} ${t.sessions === 1 ? "session" : "sessions"} · ${formatDuration(t.totalSec)}`}
           </Text>
+          {goalSec(t) > 0 ? (
+            <Text style={[styles.barValue, { color: bt.muted }]} numberOfLines={1}>
+              {goalText(t)}
+            </Text>
+          ) : null}
         </View>
       ))}
     </View>
   );
+
+  function goalText(t: KindTotal): string {
+    const days = goalDaysForSpan(goals[t.kind], span);
+    return `Goal ${formatDuration(goalSec(t))} · on ${t.days} of ${days} days`;
+  }
 }
 
 const styles = StyleSheet.create({
   bars: { gap: 10, marginTop: 2, marginBottom: 4 },
   barRow: { gap: 4 },
   barLabel: { fontSize: 14 },
-  rail: { height: 8, borderRadius: 4, overflow: "hidden" },
+  // Not clipped: the goal tick stands taller than the bar.
+  rail: { height: 8, borderRadius: 4, overflow: "visible" },
+  tick: { position: "absolute", top: -3, width: 2, height: 14, marginLeft: -1, borderRadius: 1 },
   fill: { height: 8, borderRadius: 4 },
   barValue: { fontSize: 12, fontVariant: ["tabular-nums"] },
   block: { marginTop: 28, paddingHorizontal: 20, gap: 12 },

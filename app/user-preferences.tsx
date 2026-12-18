@@ -22,6 +22,7 @@ import { UserSvg, PRONOUNS, PRONOUN_LABELS, type Pronoun } from "@/assets/images
 import { type AppColorTheme } from "@/assets/styles/timer-app";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
 import { PracticeHistory } from "@/components/practice-history";
+import { PracticeGoals } from "@/components/practice-goals";
 import {
   FREQUENCY_WINDOWS,
   FREQUENCY_WINDOW_LABELS,
@@ -59,6 +60,7 @@ export default function UserPreferencesScreen() {
       <AccentRow selected={prefs.accentId} onSelect={setAccentId} />
       <PronounRow selected={prefs.pronoun} onSelect={setPronoun} />
       <FrequencyWindowRow selected={prefs.frequencyWindowDays} onSelect={setFrequencyWindowDays} />
+      <PracticeGoals />
       <PracticeHistory />
     </ScrollView>
   );

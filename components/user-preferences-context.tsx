@@ -22,6 +22,8 @@
  * - frequencyWindowDays: how far back "how often" looks. The Sadhana sphere
  *   sizes circles by practice days within it, and the practice history summary
  *   counts over it. Default 2 weeks.
+ * - practiceGoals: minutes a day and days a week per tab, the reference drawn
+ *   on the practice history bars (assets/data/practice-goals.ts).
  */
 import React, {
   createContext,
@@ -40,7 +42,14 @@ import {
   DEFAULT_FREQUENCY_WINDOW,
   parseFrequencyWindow,
   type FrequencyWindow,
+  type PracticeKind,
 } from "@/assets/data/practice-log";
+import {
+  DEFAULT_PRACTICE_GOALS,
+  parsePracticeGoals,
+  type PracticeGoal,
+  type PracticeGoals,
+} from "@/assets/data/practice-goals";
 import {
   makeColorTheme,
   makeTimerStyles,
@@ -60,6 +69,7 @@ export type UserPreferences = {
   accentId: AccentId;
   pronoun: Pronoun;
   frequencyWindowDays: FrequencyWindow;
+  practiceGoals: PracticeGoals;
 };
 
 /** Bounds for the "Begin in" pre-roll duration (whole seconds). */
@@ -74,6 +84,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   accentId: DEFAULT_ACCENT_ID,
   pronoun: "they",
   frequencyWindowDays: DEFAULT_FREQUENCY_WINDOW,
+  practiceGoals: DEFAULT_PRACTICE_GOALS,
 };
 
 /** Patterns with downbeats on by default (only Viloma, per product). */
@@ -96,6 +107,7 @@ type UserPreferencesContextType = {
   setAccentId: (value: AccentId) => void;
   setPronoun: (value: Pronoun) => void;
   setFrequencyWindowDays: (value: FrequencyWindow) => void;
+  setPracticeGoal: (kind: PracticeKind, goal: PracticeGoal) => void;
 };
 
 const UserPreferencesContext = createContext<UserPreferencesContextType>({
@@ -107,6 +119,7 @@ const UserPreferencesContext = createContext<UserPreferencesContextType>({
   setAccentId: () => {},
   setPronoun: () => {},
   setFrequencyWindowDays: () => {},
+  setPracticeGoal: () => {},
 });
 
 const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -136,6 +149,7 @@ const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
           // an icon with no silhouette and no colour.
           pronoun: PRONOUNS.includes(saved.pronoun) ? saved.pronoun : prev.pronoun,
           frequencyWindowDays: parseFrequencyWindow(saved.frequencyWindowDays),
+          practiceGoals: parsePracticeGoals(saved.practiceGoals),
         }));
       }
     });
@@ -230,6 +244,20 @@ const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
     [persist],
   );
 
+  const setPracticeGoal = useCallback(
+    (kind: PracticeKind, goal: PracticeGoal) => {
+      setPrefs((prev) => {
+        const next = {
+          ...prev,
+          practiceGoals: parsePracticeGoals({ ...prev.practiceGoals, [kind]: goal }),
+        };
+        persist(next);
+        return next;
+      });
+    },
+    [persist],
+  );
+
   const value = useMemo(
     () => ({
       prefs,
@@ -240,6 +268,7 @@ const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
       setAccentId,
       setPronoun,
       setFrequencyWindowDays,
+      setPracticeGoal,
     }),
     [
       prefs,
@@ -250,6 +279,7 @@ const UserPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
       setAccentId,
       setPronoun,
       setFrequencyWindowDays,
+      setPracticeGoal,
     ],
   );
 

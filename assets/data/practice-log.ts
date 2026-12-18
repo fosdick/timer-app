@@ -244,6 +244,8 @@ export interface KindTotal {
   kind: PracticeKind;
   sessions: number;
   totalSec: number;
+  /** Distinct days with at least one session of this tab. */
+  days: number;
 }
 
 /**
@@ -257,7 +259,12 @@ export function totalsByKind(log: PracticeLog, today: string, span = 14): KindTo
   const kinds: PracticeKind[] = ["yoga", "breath", "meditation"];
   return kinds.map((kind) => {
     const of = log.sessions.filter((s) => s.kind === kind && s.localDate >= first && s.localDate <= today);
-    return { kind, sessions: of.length, totalSec: of.reduce((sum, s) => sum + s.durationSec, 0) };
+    return {
+      kind,
+      sessions: of.length,
+      totalSec: of.reduce((sum, s) => sum + s.durationSec, 0),
+      days: new Set(of.map((s) => s.localDate)).size,
+    };
   });
 }
 
