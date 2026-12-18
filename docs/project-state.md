@@ -1,22 +1,16 @@
 # Project state snapshot
 
-As of 2026-06-10. The most perishable doc here — verify against `git log` and the code before
-trusting details.
+Background state that changes slowly: release line, dormant work, Sound Lab, known issues.
+**Branches and open threads live in [handoff.md](handoff.md)**, which is rewritten every
+session. Refreshed 2026-12-18; verify against `git log` and the code before trusting details.
 
 ## Released
 
-**v1.0.6 live in the App Store** (shipped ~2026-06-02). Shipped WITHOUT yoga-flow.
-Merged to main since then (unreleased): Paces, promo codes, type-safety cleanup, the
-Viloma+ocean pranayama iteration (since superseded on dev-breath-timer).
+**v1.3.0** (`main` = 62dcc0d, tagged `v1.3.0`, 2026-12-14): the Meditation tab and per-pattern
+Pranayama length. See [release-notes-1.3.0.md](release-notes-1.3.0.md). Everything since is on
+the `dev-*` stack in [handoff.md](handoff.md).
 
-## Branches
-
-- `main` — canonical, everything shippable through the 2026-06-03 deconcentration batch.
-- `dev-breath-timer` — ACTIVE: the breath-timer rebuild (see breath-timer.md). Next release
-  candidate once practice-testing settles.
-- `dev-paces` — DELETED 2026-06-10 (local + remote); its snapshot survives as tag
-  `backup-dev-paces-pre-split` (= `28b4fe1`, pushed to origin). `dev-pranayama` — the
-  pre-rebuild pranayama line (old component's last state).
+Tags kept as backups: `backup-dev-paces-pre-split` (old dev-paces), `yoga-flow-v2-wip`.
 
 ## Feature flags & dormant work
 

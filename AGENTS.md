@@ -7,6 +7,8 @@ memory.
 ## Start here
 - **[docs/README.md](docs/README.md)** — index of the project knowledge base (design rationale,
   release/build playbook, feature history). The account-independent handoff. Read it first.
+- **[docs/handoff.md](docs/handoff.md)** — where the work stands now: branches, open threads.
+  Read it at the start; rewrite it at the end of a session.
 - **[docs/canonical-features.md](docs/canonical-features.md)** — behaviors (and deliberate
   absences) that must never silently disappear. Each entry links to the test that guards it.
 - **README.md** — overview, get-started, build & deploy.

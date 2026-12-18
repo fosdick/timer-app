@@ -8,6 +8,8 @@ account, new context window — can pick up cold. The repo's `CLAUDE.md` points 
 
 | File | What it holds |
 |---|---|
+| [handoff.md](handoff.md) | **Where we left off**: what is on the phone, the branch stack, open threads. Read first each session; rewritten at the end of each. |
+| [ideas/](ideas/) | Feature dives, one file each, starting in Jarvis's words. Brainstormed before built. |
 | [working-style.md](working-style.md) | How Jarvis works with Claude — brainstorm vs build modes, full-scope preference. **Read first.** |
 | [product-direction.md](product-direction.md) | Where the app is heading: a tool for Jarvis's own practice (~30 s holds, breath work, tea/coffee/cacao) rather than a generic yoga timer. The Vagus preset and its research. |
 | [design-pranayama.md](design-pranayama.md) | The locked design philosophy: grid model, aperiodic grid, practitioner principles, patterns library vision. The "why" behind the breath timer. |
@@ -20,10 +22,11 @@ account, new context window — can pick up cold. The repo's `CLAUDE.md` points 
 
 - **These docs** — in the repo, travel with `git clone`. Update them when a feature ships or a
   workflow changes; they are the canonical backup of project knowledge.
-- **Live Claude memory** — `~/.claude/projects/-Users-jarvisfosdick-code-timer-app-timer-app/memory/`
-  on Jarvis's MacBook. Machine-local, keyed by directory path, independent of Claude account or
-  plan. Richer and more current than these docs, but does not survive a machine change unless
-  copied. If memory and these docs disagree, memory is probably newer — verify against git.
+- **Live Claude memory** — `~/.claude/projects/-Users-jarvisfosdick-Documents--projects-timer-app-timer-app/memory/`
+  on Jarvis's Mac (start Timer App sessions in this repo's folder so they use it). Machine-local,
+  keyed by the folder a session starts in. It holds only small working notes now: project state
+  lives in [handoff.md](handoff.md), in git. TrueNooch keeps its own brain in its own folder;
+  the two projects share nothing.
 - **Claude account** — chat history on claude.ai is tied to the account, not the plan; downgrading
   to free keeps it. Claude Code transcripts/memory are local files, untouched by plan changes.
 - **Sound Lab** (`../sound-lab/`) — its own git repo with a remote at

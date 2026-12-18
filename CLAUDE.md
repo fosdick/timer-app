@@ -8,6 +8,17 @@ shipped; it is permanent now, do not "fix" it).
 release playbook, build setup, feature history). Those docs are the durable handoff; trust them
 over guesses. There is also a live memory directory (machine-local, see docs/README.md).
 
+## Session ritual
+
+- **Start:** read `docs/handoff.md` (where we left off), then `docs/README.md` as needed. Check
+  the handoff against `git branch` and `git log`, since git is the truth.
+- **During:** ideas bigger than a bug go in `docs/ideas/`, in Jarvis's words first.
+- **Close** ("call it a day", "mark it", "that's a wrap"): rewrite `docs/handoff.md`: what is on
+  the phone, the branch stack and what is pushed, open threads, decisions worth keeping. Commit
+  it. Keep it short; lasting knowledge belongs in the other docs.
+- Keep Timer App and TrueNooch separate: nothing from one project's docs or memory goes into
+  the other's.
+
 Vendor-neutral agent guidance (for any AI, not just Claude) lives in `AGENTS.md`, which points to
 the same docs. This file holds the Claude-specific extras.
 
