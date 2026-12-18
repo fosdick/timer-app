@@ -195,7 +195,7 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
 - Yoga's Timer Settings has a Breath Sound. "Ocean breath" is a continuous sound for ujjayi breathing:
   it swells as you breathe in (5 s) and falls back as you breathe out (5 s), for the whole session
   (running, half-mark pause, transition). The sound cues the breath; the remaining timer is visual
-  only. With a breath sound on, Stop rings the end bell.
+  only. Stop is silent: no end bell (amended 2026-12-17).
 - The sound is the meditative ocean as a shaped loop, chosen by ear in Sound Lab's Breath Swell tab
   and rendered there as one breath plus the 1 s the app's crossfaded loop needs, so it repeats every
   10 s exactly. Do NOT swap it for a plain loop or an in-app volume ramp: the brightening on the
@@ -204,9 +204,12 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   out with the continuous ambient sound"; "shaped loop with meditative ocean feels right, 5 in 5 out
   with the defaults"; "keep the current remaining timer. the sound cues breath, the timer is
   visual"; "bell when I press stop". Ratified 2026-12-15: "yes, add those to canonical".
+  Amended 2026-12-17, the Stop bell removed: "we don't need the end chime for yoga. not sure what
+  I though i said, but that doesn't work well for the user."
 - Guard: **contract test** (`assets/data/__tests__/yoga-breath-sounds.test.ts`: the catalog, default
-  none, safe parsing) + manifest for the playback and the Stop bell in `components/yoga-view.tsx`
-  (`useAmbience(... isRunning || isAutoTimerPaused || isInTransition)`, end bell when `breathSound`).
+  none, safe parsing) + manifest for the playback in `components/yoga-view.tsx`
+  (`useAmbience(... isRunning || isAutoTimerPaused || isInTransition)`); no sound in the Stop branch
+  of `handleStartStop`.
 
 ### 15. Hatha and Vinyasa are the default yoga paces; each Sadhana circle plays its pace
 - Two default paces, added once to the Paces list (a deleted one stays deleted):

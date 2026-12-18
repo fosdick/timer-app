@@ -671,9 +671,9 @@ export default function YogaView() {
     if (isRunning || isAutoTimerPaused || isInTransition) {
       // Pause (preserve all state)
       cancelHalfwayPauseAndStop();
-      // With a breath sound, Stop closes the practice with the end bell as the
-      // ocean fades (user, 2026-12-15). Cue-paced sessions stop silently, as before.
-      if (breathSound !== "none") playTimerSound(YOGA_SOUND_REQUIRE["end-bell"]);
+      // Stop is silent. A bell here was tried with the breath sound and dropped:
+      // "we don't need the end chime for yoga ... that doesn't work well for
+      // the user" (user, 2026-12-17).
     } else {
       // Start or Resume
       setIsRunning(true);
