@@ -6,9 +6,15 @@ appId: com.example.timer-app
 ---
 - launchApp:
     clearState: true        # fresh state -> a fresh sequence -> count-in runs
-- extendedWaitUntil:        # absorb cold-launch + splash before asserting
-    visible: "Start"
+# The app opens on Sadhana since 1.3.0: wait for it, then go to Pranayama.
+- extendedWaitUntil:
+    visible: "Your daily practice"
     timeout: 30000
+- tapOn:
+    id: "tab-pranayama"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 15000
 - tapOn: "Start"
 - assertVisible: "Begin in" # the pre-roll is showing
 - assertVisible: "Stop"     # button flips to Stop (cancelable during count-in)

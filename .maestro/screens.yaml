@@ -14,9 +14,17 @@ appId: com.example.timer-app
 # --- Pranayama (idle) ---
 - launchApp:
     clearState: true          # fresh state -> deterministic content on every device
-- extendedWaitUntil:          # absorb cold-launch + splash before the first shot
-    visible: "Start"
+# Since 1.3.0 the app opens on Sadhana, not Pranayama. Wait for it (this also
+# absorbs cold launch + splash), then switch tabs. No Sadhana shot yet: its
+# globe drifts, and on a fresh install every circle is the same size.
+- extendedWaitUntil:
+    visible: "Your daily practice"
     timeout: 30000
+- tapOn:
+    id: "tab-pranayama"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 15000
 - takeScreenshot: "01-pranayama-idle"
 
 # --- Pranayama (count-in "Begin in" if enabled, else the running state) ---

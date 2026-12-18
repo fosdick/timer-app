@@ -53,7 +53,8 @@ if [ "$#" -gt 0 ]; then
 fi
 
 APP_ID="com.example.timer-app"
-FLOW=".maestro/screens.yaml"
+# FLOW overrides the tour, e.g. FLOW=.maestro/meditation-shot.yaml for one shot.
+FLOW="${FLOW:-.maestro/screens.yaml}"
 OUT_DIR="screenshots"
 
 # --- Tooling: Maestro + a real JDK (see scripts/e2e.sh for the why) --------
@@ -67,6 +68,10 @@ if [ -z "${JAVA_HOME:-}" ]; then
   fi
 fi
 [ -n "${JAVA_HOME:-}" ] && export PATH="$JAVA_HOME/bin:$PATH"
+# Maestro installs its XCTest driver on each simulator; the first time on a
+# freshly booted device it can take minutes, and the default wait gave up
+# ("iOS driver not ready in time") on the 2026-12-17 run. Allow 3 minutes.
+export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-180000}"
 
 if ! command -v maestro >/dev/null 2>&1; then
   echo "maestro not found. Install it:" >&2
@@ -80,33 +85,40 @@ fi
 # so it shot whatever .app it happened to find. That is how three rounds of store
 # panels were captured from a JS bundle a day old, ads and all.
 #
-# Building React Native by hand is fragile (a custom-derivedDataPath xcodebuild
-# here once deleted the codegen artifacts), so this uses the blessed command and
-# nothing clever. fresh-bundle.sh first: the Xcode bundle phase happily reuses an
-# existing main.jsbundle, which is the whole stale-JS failure.
+# Built with xcodebuild into ios/build.noindex, the same command used for every
+# simulator and phone build since the November 2026 Mac repair. `npx expo run:ios`
+# no longer builds on this Mac. The .noindex folder keeps Spotlight out of GBs of
+# build output. (An older note warned that a custom derivedDataPath once deleted
+# codegen artifacts; ios/build.noindex has built cleanly for months.)
+#
+# The embedded main.jsbundle is deleted first: the Xcode bundle phase happily
+# reuses an existing one, which is the whole stale-JS failure.
+DERIVED="ios/build.noindex"
+BUILT_APP="$DERIVED/Build/Products/Release-iphonesimulator/TimerAppYoga.app"
 if [ "${BUILD:-1}" != "0" ]; then
   echo "==> Building Release with ads off (EXPO_PUBLIC_SCREENSHOT_MODE=1)"
-  bash scripts/fresh-bundle.sh
-  npx expo run:ios --configuration Release --device "${DEVICES[0]}" \
-    || { echo "!! build failed" >&2; exit 1; }
+  rm -f "$BUILT_APP/main.jsbundle"
+  export PATH="/opt/local/bin:$PATH" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+  log="$(mktemp -t screenshots-build)"
+  echo "    (xcodebuild log: $log)"
+  xcodebuild -workspace ios/TimerAppYoga.xcworkspace -scheme TimerAppYoga \
+    -configuration Release -sdk iphonesimulator \
+    -destination 'generic/platform=iOS Simulator' \
+    -derivedDataPath "$DERIVED" build >"$log" 2>&1 \
+    || { tail -30 "$log" >&2; echo "!! build failed (full log: $log)" >&2; exit 1; }
 fi
 
 # --- Locate the build ------------------------------------------------------
-# Search DerivedData only (where Xcode ▶ / expo run:ios land builds) — NOT ios/build,
-# which can hold an incomplete stub from a half-finished xcodebuild. We also skip any
-# .app missing a CFBundleIdentifier (an empty shell -> "Missing bundle ID" on install).
+# We also refuse an .app missing a CFBundleIdentifier (an empty shell from a
+# half-finished build -> "Missing bundle ID" on install).
 APP_PATH=""
-while IFS= read -r cand; do
-  [ -d "$cand" ] || continue
-  plutil -extract CFBundleIdentifier raw "$cand/Info.plist" >/dev/null 2>&1 || continue
-  APP_PATH="$cand"; break
-done < <(find "$HOME/Library/Developer/Xcode/DerivedData" \
-  -name "TimerAppYoga.app" -path "*Release-iphonesimulator*" 2>/dev/null \
-  | xargs -I{} stat -f '%m %N' {} 2>/dev/null | sort -rn | cut -d' ' -f2-)
+if [ -d "$BUILT_APP" ] && plutil -extract CFBundleIdentifier raw "$BUILT_APP/Info.plist" >/dev/null 2>&1; then
+  APP_PATH="$BUILT_APP"
+fi
 
 if [ -z "${APP_PATH:-}" ] || [ ! -d "$APP_PATH" ]; then
   echo "No valid Release simulator build found. Build it first:" >&2
-  echo "  npx expo run:ios --configuration Release   (Ctrl-C once the app boots)" >&2
+  echo "  bash scripts/screenshots.sh   (without BUILD=0)" >&2
   exit 1
 fi
 echo "==> Using app bundle: $APP_PATH"
@@ -193,9 +205,13 @@ for name in "${DEVICES[@]}"; do
 
   xcrun simctl install "$udid" "$APP_PATH"
 
-  # Run the tour against THIS device; PNGs land in $dest (maestro writes to CWD).
-  ( cd "$dest" && maestro --device "$udid" test "../../$FLOW" ) \
+  # Run the tour against THIS device. Maestro 2.x writes takeScreenshot PNGs
+  # under its test output dir (~/.maestro/tests/<run>/... by default), not the
+  # working directory, so point it at a scratch dir and collect them into $dest.
+  run_out="$(mktemp -d -t maestro-shots)"
+  maestro --device "$udid" test --test-output-dir "$run_out" "$FLOW" \
     || echo "!! Maestro tour failed for $name (see output above)." >&2
+  find "$run_out" -name '*.png' -exec cp {} "$dest/" \;
 
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 

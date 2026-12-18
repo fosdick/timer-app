@@ -1,0 +1,16 @@
+# One-shot tour: just the Meditation tab, idle. For testing the screenshot
+# pipeline end to end without the full tour:
+#   FLOW=.maestro/meditation-shot.yaml bash scripts/screenshots.sh "iPhone 17 Pro Max"
+appId: com.example.timer-app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Your daily practice"
+    timeout: 30000
+- tapOn:
+    id: "tab-meditation"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 15000
+- takeScreenshot: "06-meditation-idle"
