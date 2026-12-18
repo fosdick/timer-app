@@ -1,0 +1,109 @@
+/**
+ * The goal reward: a lotus that blooms over Sadhana, saying which goals were
+ * met. It shows on the next app open, never at the end of a practice. User's
+ * words (2026-12-17): "the reward can show next time the app opens. i don't
+ * want to interupt the practice with gamification."
+ *
+ * Checked once per launch. It celebrates goals met now that were not met when
+ * the app last looked (assets/data/practice-goals.ts: newlyMet), so a goal that
+ * lapses and is met again blooms again. Tap anywhere to dismiss early. Silent:
+ * no bell. Never in screenshot builds.
+ */
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Pressable, StyleSheet, Text } from "react-native";
+
+import { KIND_LABEL, localDateOf, totalsByKind, type PracticeKind } from "@/assets/data/practice-log";
+import {
+  GOAL_SPAN_DAYS,
+  metKinds,
+  newlyMet,
+  parsePracticeGoals,
+  parseSeenMet,
+} from "@/assets/data/practice-goals";
+import { getData, storeData } from "@/assets/utils/persistent-storage";
+import { loadPracticeLog } from "@/assets/utils/use-session-log";
+import { SCREENSHOT_MODE } from "@/constants/screenshot-mode";
+import { LotusVisual } from "@/components/breath/LotusVisual";
+import { useAccent } from "@/components/user-preferences-context";
+
+const SEEN_KEY = "goals_seen_met";
+const HOLD_MS = 3800;
+let checkedThisLaunch = false;
+
+/** "Yoga goal met", "Yoga and Meditation goals met", "Yoga, Pranayama and Meditation goals met". */
+export function rewardTitle(kinds: readonly PracticeKind[]): string {
+  const names = kinds.map((k) => KIND_LABEL[k]);
+  const list = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${list} ${names.length === 1 ? "goal" : "goals"} met`;
+}
+
+export function GoalsReward() {
+  const accent = useAccent();
+  const [kinds, setKinds] = useState<PracticeKind[]>([]);
+  const fade = useRef(new Animated.Value(0)).current;
+  const bloom = useRef(new Animated.Value(0.2)).current;
+
+  useEffect(() => {
+    if (checkedThisLaunch || SCREENSHOT_MODE) return;
+    checkedThisLaunch = true;
+    (async () => {
+      // Goals straight from storage, not the context, which may still hold the
+      // defaults this early in a launch.
+      const [log, prefs, seen] = await Promise.all([
+        loadPracticeLog(),
+        getData("user_preferences"),
+        getData(SEEN_KEY),
+      ]);
+      const goals = parsePracticeGoals(prefs?.practiceGoals);
+      const totals = totalsByKind(log, localDateOf(new Date()), GOAL_SPAN_DAYS);
+      const done = { yoga: totals[0], breath: totals[1], meditation: totals[2] };
+      for (const t of totals) done[t.kind] = t;
+      const met = metKinds(goals, done);
+      storeData(SEEN_KEY, { goalsSeenMet: met });
+      const fresh = newlyMet(met, parseSeenMet(seen?.goalsSeenMet));
+      if (fresh.length > 0) setKinds(fresh);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (kinds.length === 0) return;
+    const anim = Animated.sequence([
+      Animated.parallel([
+        Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }),
+        Animated.timing(bloom, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.delay(HOLD_MS),
+      Animated.timing(fade, { toValue: 0, duration: 700, useNativeDriver: true }),
+    ]);
+    anim.start(({ finished }) => finished && setKinds([]));
+    return () => anim.stop();
+  }, [kinds, fade, bloom]);
+
+  if (kinds.length === 0) return null;
+  return (
+    <Animated.View style={[styles.overlay, { opacity: fade }]} testID="goals-reward">
+      <Pressable
+        style={styles.press}
+        onPress={() => setKinds([])}
+        accessibilityRole="button"
+        accessibilityLabel={`${rewardTitle(kinds)}, last 7 days. Dismiss`}
+      >
+        <LotusVisual scale={bloom} tint={accent.bright} size={240} opacity={0.9} />
+        <Text style={[styles.title, { color: accent.bright }]}>{rewardTitle(kinds)}</Text>
+        <Text style={[styles.sub, { color: accent.muted }]}>Last 7 days</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, backgroundColor: "rgba(0,0,0,0.6)" },
+  press: { flex: 1, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 22, fontWeight: "500", textAlign: "center", marginTop: 300, paddingHorizontal: 32 },
+  sub: { fontSize: 14, marginTop: 6, letterSpacing: 0.5 },
+});

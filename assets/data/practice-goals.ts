@@ -12,6 +12,14 @@
  * week: "I don't want goals to track as weekly, it should just be the last 7
  * days ... it's a bit of a cop-out to hit a weekly goal on thursday and not
  * start again till monday, espeically when sadhana is daily".
+ *
+ * A goal is met by EITHER test over the last 7 days (user, 2026-12-17): "it
+ * should be a win if any amount of yoga is done 4 times a week as well as if
+ * 160 min of yoga has been done in the last 7 days. assuming the goal for yoga
+ * is 40min 4 days a week." The time goal is implied: minutes × days.
+ * Met goals close their ring on the Goals circle, and the reward shows the next
+ * time the app opens, never at the end of a practice: "i don't want to
+ * interupt the practice with gamification."
  */
 import type { PracticeKind } from "./practice-log";
 
@@ -57,14 +65,54 @@ export function parsePracticeGoals(raw: unknown): PracticeGoals {
   return out;
 }
 
-/** Goal time over a window of `span` days, in seconds. 0 when there is no goal. */
-export function goalSecForSpan(goal: PracticeGoal, span: number): number {
-  return Math.round(goal.minPerDay * 60 * goal.daysPerWeek * (span / 7));
+/** The implied time goal for the last 7 days, in seconds: minutes × days. 0 = no goal. */
+export function goalSec(goal: PracticeGoal): number {
+  return goal.minPerDay * 60 * goal.daysPerWeek;
 }
 
-/** Goal practice days over a window of `span` days, rounded to whole days. */
-export function goalDaysForSpan(goal: PracticeGoal, span: number): number {
-  return goal.minPerDay > 0 ? Math.round(goal.daysPerWeek * (span / 7)) : 0;
+/** What was done in the last 7 days, for one tab. */
+export interface GoalDone {
+  days: number;
+  totalSec: number;
+}
+
+export interface GoalProgress {
+  /** Practice days ÷ goal days, capped at 1. */
+  daysFrac: number;
+  /** Time ÷ implied time goal, capped at 1. */
+  timeFrac: number;
+  /** How full the ring is: whichever test is further along. */
+  fill: number;
+  /** Either test passed. */
+  met: boolean;
+}
+
+/** Progress toward one tab's goal. A tab with no goal (0 minutes) is never met. */
+export function goalProgress(goal: PracticeGoal, done: GoalDone): GoalProgress {
+  const target = goalSec(goal);
+  if (target <= 0) return { daysFrac: 0, timeFrac: 0, fill: 0, met: false };
+  const daysFrac = Math.min(1, done.days / goal.daysPerWeek);
+  const timeFrac = Math.min(1, done.totalSec / target);
+  const met = done.days >= goal.daysPerWeek || done.totalSec >= target;
+  return { daysFrac, timeFrac, fill: met ? 1 : Math.max(daysFrac, timeFrac), met };
+}
+
+/** The tabs whose goals are met, in tab order. */
+export function metKinds(goals: PracticeGoals, done: Record<PracticeKind, GoalDone>): PracticeKind[] {
+  return GOAL_KINDS.filter((k) => goalProgress(goals[k], done[k]).met);
+}
+
+/**
+ * Goals to celebrate on this app open: met now, and not met when the app last
+ * looked. A goal that lapses and is met again is celebrated again.
+ */
+export function newlyMet(met: readonly PracticeKind[], seen: readonly PracticeKind[]): PracticeKind[] {
+  return met.filter((k) => !seen.includes(k));
+}
+
+/** The stored "met when last looked" list, or empty when missing or unreadable. */
+export function parseSeenMet(raw: unknown): PracticeKind[] {
+  return Array.isArray(raw) ? GOAL_KINDS.filter((k) => raw.includes(k)) : [];
 }
 
 /** Minutes as "HH:MM", e.g. 80 → "01:20". */

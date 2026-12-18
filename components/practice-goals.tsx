@@ -17,8 +17,8 @@ import { useAccent, useAppColors, useAppStyles, useUserPreferences } from "@/com
 import { useBreathTheme } from "@/components/breath/breath-theme";
 
 /**
- * Goals, one row per tab: minutes a day (HH:MM, tap to pick) and days out of
- * the last 7 (− N +). Sits right above Practice history, whose bars draw them
+ * Goals, one row per tab: minutes a day (HH:MM, tap to pick) and days a week
+ * (− N +), measured over the last 7 days, rolling. Sits right above Practice history, whose bars draw them
  * as a marker, and in the Goals dialog on Sadhana (`compact`: less margin).
  */
 export function PracticeGoals({ compact = false }: { compact?: boolean }) {
@@ -128,11 +128,11 @@ function GoalRow({
         >
           <Text style={[styles.stepText, { color: bt.muted }]}>−</Text>
         </TouchableOpacity>
-        <View style={styles.days} accessible accessibilityLabel={`${goal.daysPerWeek} of the last 7 days`}>
+        <View style={styles.days} accessible accessibilityLabel={`${goal.daysPerWeek} days a week`}>
           <Text testID={`goal-${kind}-days`} style={[styles.value, { color: bt.muted }]}>
             {goal.daysPerWeek}
           </Text>
-          <Text style={[styles.unit, { color: bt.muted }]}>of 7 days</Text>
+          <Text style={[styles.unit, { color: bt.muted }]}>days/wk</Text>
         </View>
         <TouchableOpacity
           testID={`goal-${kind}-plus`}

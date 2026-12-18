@@ -52,7 +52,7 @@ export function GoalsDialog({ visible, onClose }: { visible: boolean; onClose: (
             <PracticeGoals compact />
             <Text style={[styles.title, { color: accent.muted }]}>Last {GOAL_SPAN_DAYS} days</Text>
             <View style={styles.bars}>
-              <KindBars totals={totals} goals={goals} span={GOAL_SPAN_DAYS} />
+              <KindBars totals={totals} goals={goals} />
             </View>
           </ScrollView>
           <TouchableOpacity

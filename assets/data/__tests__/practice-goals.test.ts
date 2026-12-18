@@ -1,11 +1,16 @@
 import {
   DEFAULT_PRACTICE_GOALS,
   formatGoalHHMM,
-  goalDaysForSpan,
-  goalSecForSpan,
+  goalProgress,
+  goalSec,
   MAX_GOAL_MIN,
+  metKinds,
+  newlyMet,
   parsePracticeGoals,
+  parseSeenMet,
 } from "../practice-goals";
+
+const yoga = DEFAULT_PRACTICE_GOALS.yoga; // 40 min, 4 days
 
 describe("practice goals", () => {
   it("defaults: yoga 40 min 4 days, pranayama 15 min 3 days, meditation 20 min 3 days", () => {
@@ -29,23 +34,70 @@ describe("practice goals", () => {
     expect(g.meditation).toEqual(DEFAULT_PRACTICE_GOALS.meditation);
   });
 
-  it("scales to the history window", () => {
-    const yoga = DEFAULT_PRACTICE_GOALS.yoga;
-    expect(goalSecForSpan(yoga, 7)).toBe(40 * 60 * 4);
-    expect(goalSecForSpan(yoga, 14)).toBe(40 * 60 * 8);
-    expect(goalDaysForSpan(yoga, 14)).toBe(8);
-    expect(goalDaysForSpan(yoga, 30)).toBe(17);
-  });
-
-  it("no minutes means no goal", () => {
-    const none = { minPerDay: 0, daysPerWeek: 3 };
-    expect(goalSecForSpan(none, 14)).toBe(0);
-    expect(goalDaysForSpan(none, 14)).toBe(0);
+  it("implies a time goal of minutes × days: yoga 160 min", () => {
+    expect(goalSec(yoga)).toBe(160 * 60);
   });
 
   it("writes minutes as HH:MM", () => {
     expect(formatGoalHHMM(80)).toBe("01:20");
     expect(formatGoalHHMM(15)).toBe("00:15");
     expect(formatGoalHHMM(240)).toBe("04:00");
+  });
+});
+
+describe("meeting a goal: either test, last 7 days", () => {
+  it("is met by any amount on enough days", () => {
+    expect(goalProgress(yoga, { days: 4, totalSec: 4 * 60 }).met).toBe(true);
+  });
+
+  it("is met by enough total time on fewer days", () => {
+    expect(goalProgress(yoga, { days: 2, totalSec: 160 * 60 }).met).toBe(true);
+  });
+
+  it("is not met short on both", () => {
+    const p = goalProgress(yoga, { days: 3, totalSec: 100 * 60 });
+    expect(p.met).toBe(false);
+    expect(p.daysFrac).toBe(0.75);
+    expect(p.timeFrac).toBeCloseTo(0.625);
+    expect(p.fill).toBe(0.75); // whichever is further
+  });
+
+  it("fills full when met", () => {
+    expect(goalProgress(yoga, { days: 4, totalSec: 60 }).fill).toBe(1);
+  });
+
+  it("no minutes means no goal", () => {
+    expect(goalProgress({ minPerDay: 0, daysPerWeek: 3 }, { days: 7, totalSec: 9999 })).toEqual({
+      daysFrac: 0,
+      timeFrac: 0,
+      fill: 0,
+      met: false,
+    });
+  });
+
+  it("lists met tabs in tab order", () => {
+    const done = {
+      yoga: { days: 1, totalSec: 600 },
+      breath: { days: 3, totalSec: 300 },
+      meditation: { days: 1, totalSec: 3600 },
+    };
+    expect(metKinds(DEFAULT_PRACTICE_GOALS, done)).toEqual(["breath", "meditation"]);
+  });
+});
+
+describe("the reward on the next app open", () => {
+  it("celebrates goals met since the app last looked", () => {
+    expect(newlyMet(["yoga", "breath"], ["breath"])).toEqual(["yoga"]);
+    expect(newlyMet(["yoga"], ["yoga"])).toEqual([]);
+  });
+
+  it("celebrates again after a goal lapses and is met again", () => {
+    // Last look: nothing met (yoga had lapsed). Now met again.
+    expect(newlyMet(["yoga"], [])).toEqual(["yoga"]);
+  });
+
+  it("reads the stored list safely", () => {
+    expect(parseSeenMet(undefined)).toEqual([]);
+    expect(parseSeenMet(["meditation", "junk", "yoga"])).toEqual(["yoga", "meditation"]);
   });
 });

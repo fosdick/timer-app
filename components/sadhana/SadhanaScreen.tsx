@@ -16,7 +16,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { localDateOf, practiceDaysByCard, recentSummary } from "@/assets/data/practice-log";
+import {
+  localDateOf,
+  practiceDaysByCard,
+  recentSummary,
+  totalsByKind,
+  type KindTotal,
+} from "@/assets/data/practice-log";
+import { GOAL_SPAN_DAYS, goalProgress } from "@/assets/data/practice-goals";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { SadhanaSphere } from "./SadhanaSphere";
 import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
@@ -25,6 +32,7 @@ import { useUserPreferences, useYogaTheme } from "@/components/user-preferences-
 import { useSadhanaLaunch } from "./sadhana-launch";
 import { useEditSadhanaCard, useSadhanaCards } from "./sadhana-cards";
 import { GoalsDialog } from "./GoalsDialog";
+import { GoalsReward } from "./GoalsReward";
 
 export default function SadhanaScreen() {
   const t = useBreathTheme();
@@ -35,12 +43,18 @@ export default function SadhanaScreen() {
   const { cards, loaded } = useSadhanaCards();
   const editor = useEditSadhanaCard();
   const [days, setDays] = useState<Record<string, number>>({});
+  const { frequencyWindowDays: span, practiceGoals } = useUserPreferences().prefs;
+  const [lastWeek, setLastWeek] = useState<KindTotal[]>([]);
   const [practiceDays, setPracticeDays] = useState(0);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const openGoals = useCallback(() => setGoalsOpen(true), []);
-  const goalsOrb = useMemo(() => ({ days: practiceDays, onOpen: openGoals }), [practiceDays, openGoals]);
+  // One ring per tab, last 7 days; recomputed when a goal is edited in the dialog.
+  const rings = useMemo(
+    () => lastWeek.map((t) => goalProgress(practiceGoals[t.kind], t)),
+    [lastWeek, practiceGoals],
+  );
+  const goalsOrb = useMemo(() => ({ days: practiceDays, rings, onOpen: openGoals }), [practiceDays, rings, openGoals]);
   const dialog = <GoalsDialog visible={goalsOpen} onClose={() => setGoalsOpen(false)} />;
-  const span = useUserPreferences().prefs.frequencyWindowDays;
 
   // Re-read the log each time the tab comes into view, so a practice just
   // finished grows its circle.
@@ -52,6 +66,7 @@ export default function SadhanaScreen() {
         const today = localDateOf(new Date());
         setDays(practiceDaysByCard(log, today, span));
         setPracticeDays(recentSummary(log, today, span).days);
+        setLastWeek(totalsByKind(log, today, GOAL_SPAN_DAYS));
       });
       return () => {
         live = false;
@@ -77,6 +92,7 @@ export default function SadhanaScreen() {
           />
         ) : null}
         {dialog}
+        <GoalsReward />
       </View>
     );
   }

@@ -35,6 +35,7 @@ import {
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { PencilSvg } from "@/assets/images/svgx/sadhana-edit";
+import { GoalRings, type Ring } from "./GoalRings";
 
 import { type SadhanaCard } from "@/assets/data/sadhana";
 import { KIND_LABEL } from "@/assets/data/practice-log";
@@ -76,6 +77,8 @@ interface Touch {
 export interface GoalsOrb {
   /** Days practised (any tab) within the frequency window: sizes the circle. */
   days: number;
+  /** One ring per tab (yoga, pranayama, meditation), last 7 days. */
+  rings: readonly Ring[];
   onOpen: () => void;
 }
 
@@ -444,6 +447,7 @@ export function SadhanaSphere({
                   {it.name}
                 </Text>
               ) : null}
+              {!card && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
               {o.size > 100 ? (
                 <Text
                   style={[
@@ -459,7 +463,7 @@ export function SadhanaSphere({
                     : !card
                       ? o.centred
                         ? "Tap to open"
-                        : "Last 7 days"
+                        : `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`
                       : o.centred
                         ? "Tap to begin"
                         : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`}

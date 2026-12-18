@@ -13,7 +13,7 @@ import {
   totalsByKind,
   type KindTotal,
 } from "@/assets/data/practice-log";
-import { goalDaysForSpan, goalSecForSpan, type PracticeGoals } from "@/assets/data/practice-goals";
+import { GOAL_SPAN_DAYS, goalProgress, goalSec, type PracticeGoals } from "@/assets/data/practice-goals";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { useAccent, useAppColors, useUserPreferences } from "@/components/user-preferences-context";
 import { useBreathTheme } from "@/components/breath/breath-theme";
@@ -22,9 +22,10 @@ const PAGE = 30;
 
 /**
  * Practice history: a read-only list of logged sessions, newest first and
- * grouped by day, under a one-line summary and a bar per tab (sessions and
- * time), both over the frequency window chosen above it (default 14 days). Reloads each
- * time the screen comes into focus, so a session just finished shows up.
+ * grouped by day, under a one-line summary over the frequency window chosen
+ * above it (default 14 days) and a bar per tab over the last 7 days, the span
+ * the goals use. Reloads each time the screen comes into focus, so a session
+ * just finished shows up.
  */
 export function PracticeHistory() {
   const accent = useAccent();
@@ -47,7 +48,8 @@ export function PracticeHistory() {
   const today = localDateOf(new Date());
   const days = useMemo(() => historyByDay(log, today, limit), [log, today, limit]);
   const summary = useMemo(() => recentSummary(log, today, span), [log, today, span]);
-  const byKind = useMemo(() => totalsByKind(log, today, span), [log, today, span]);
+  // The bars are always the last 7 days, the span the goals are measured over.
+  const byKind = useMemo(() => totalsByKind(log, today, GOAL_SPAN_DAYS), [log, today]);
   const total = log.sessions.length;
 
   const text = c.headerLiteShade;
@@ -65,7 +67,7 @@ export function PracticeHistory() {
             Last {span} days: practised on {summary.days} {summary.days === 1 ? "day" : "days"}
             {summary.totalSec > 0 ? ` · ${formatDuration(summary.totalSec)}` : ""}
           </Text>
-          <KindBars totals={byKind} goals={practiceGoals} span={span} />
+          <KindBars totals={byKind} goals={practiceGoals} />
 
           {days.map((day) => (
             <View key={day.localDate} style={styles.day}>
@@ -118,60 +120,72 @@ export function PracticeHistory() {
 }
 
 /**
- * One row per tab: its name, a bar for the time practised, and the sessions and
- * time written out, so the numbers never depend on reading the bar. One measure,
- * one colour: the accent's slider-track pair. The tab's goal (Goals, above),
- * scaled to the same window, is a tick on the rail and a line of text; the
- * longest of any time or goal is full width, so bars and ticks share one scale.
+ * One row per tab, always over the last 7 days: its name, a bar for the time
+ * practised, and the sessions and time written out, so the numbers never depend
+ * on reading the bar. The tab's implied time goal (minutes × days, from Goals)
+ * is a tick on the rail; the longest of any time or goal is full width, so bars
+ * and ticks share one scale. A met goal (either test: enough days or enough
+ * time) turns the bar bright and says "✓ Met". The days goal is not drawn.
  */
-export function KindBars({ totals, goals, span }: { totals: KindTotal[]; goals: PracticeGoals; span: number }) {
+export function KindBars({ totals, goals }: { totals: KindTotal[]; goals: PracticeGoals }) {
   const accent = useAccent();
   const c = useAppColors();
   const bt = useBreathTheme();
-  const goalSec = (t: KindTotal) => goalSecForSpan(goals[t.kind], span);
-  const max = Math.max(...totals.map((t) => Math.max(t.totalSec, goalSec(t))), 1);
+  const target = (t: KindTotal) => goalSec(goals[t.kind]);
+  const max = Math.max(...totals.map((t) => Math.max(t.totalSec, target(t))), 1);
   return (
     <View style={styles.bars} testID="practice-summary">
-      {totals.map((t) => (
-        <View
-          key={t.kind}
-          style={styles.barRow}
-          accessible
-          accessibilityLabel={`${KIND_LABEL[t.kind]}: ${t.sessions} ${t.sessions === 1 ? "session" : "sessions"}${
-            t.sessions ? `, ${formatDuration(t.totalSec)}` : ""
-          }${goalSec(t) > 0 ? `. ${goalText(t)}` : ""}`}
-        >
-          <Text style={[styles.barLabel, { color: c.headerLiteShade }]}>{KIND_LABEL[t.kind]}</Text>
-          <View style={[styles.rail, { backgroundColor: accent.trackOff }]}>
-            {t.totalSec > 0 ? (
-              <View style={[styles.fill, { width: `${Math.max(3, (t.totalSec / max) * 100)}%`, backgroundColor: accent.track }]} />
-            ) : null}
-            {goalSec(t) > 0 ? (
-              <View
-                testID={`goal-tick-${t.kind}`}
-                style={[styles.tick, { left: `${Math.min(100, (goalSec(t) / max) * 100)}%`, backgroundColor: accent.bright }]}
-              />
+      {totals.map((t) => {
+        const met = goalProgress(goals[t.kind], t).met;
+        const done =
+          t.sessions === 0
+            ? "None in the last 7 days"
+            : `${formatDuration(t.totalSec)} in the last 7 days · ${t.sessions} ${t.sessions === 1 ? "session" : "sessions"}`;
+        const goalLine = target(t) > 0 ? `Goal ${formatDuration(target(t))}${met ? " · ✓ Met" : ""}` : "";
+        return (
+          <View
+            key={t.kind}
+            style={styles.barRow}
+            accessible
+            accessibilityLabel={`${KIND_LABEL[t.kind]}: ${done}${goalLine ? `. ${goalLine.replace("✓ ", "")}` : ""}`}
+          >
+            <Text style={[styles.barLabel, { color: c.headerLiteShade }]}>{KIND_LABEL[t.kind]}</Text>
+            <View style={[styles.rail, { backgroundColor: accent.trackOff }]}>
+              {t.totalSec > 0 ? (
+                <View
+                  style={[
+                    styles.fill,
+                    {
+                      width: `${Math.max(3, (t.totalSec / max) * 100)}%`,
+                      backgroundColor: met ? accent.bright : accent.track,
+                    },
+                  ]}
+                />
+              ) : null}
+              {target(t) > 0 ? (
+                <View
+                  testID={`goal-tick-${t.kind}`}
+                  style={[styles.tick, { left: `${Math.min(100, (target(t) / max) * 100)}%`, backgroundColor: accent.bright }]}
+                />
+              ) : null}
+            </View>
+            <Text style={[styles.barValue, { color: bt.muted }]} numberOfLines={1}>
+              {done}
+            </Text>
+            {goalLine ? (
+              <Text
+                testID={met ? `goal-met-${t.kind}` : undefined}
+                style={[styles.barValue, { color: met ? accent.bright : bt.muted }]}
+                numberOfLines={1}
+              >
+                {goalLine}
+              </Text>
             ) : null}
           </View>
-          <Text style={[styles.barValue, { color: bt.muted }]} numberOfLines={1}>
-            {t.sessions === 0
-              ? "none"
-              : `${t.sessions} ${t.sessions === 1 ? "session" : "sessions"} · ${formatDuration(t.totalSec)}`}
-          </Text>
-          {goalSec(t) > 0 ? (
-            <Text style={[styles.barValue, { color: bt.muted }]} numberOfLines={1}>
-              {goalText(t)}
-            </Text>
-          ) : null}
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
-
-  function goalText(t: KindTotal): string {
-    const days = goalDaysForSpan(goals[t.kind], span);
-    return `Goal ${formatDuration(goalSec(t))} · on ${t.days} of ${days} days`;
-  }
 }
 
 const styles = StyleSheet.create({
