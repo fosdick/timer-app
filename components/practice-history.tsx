@@ -124,7 +124,7 @@ export function PracticeHistory() {
  * scaled to the same window, is a tick on the rail and a line of text; the
  * longest of any time or goal is full width, so bars and ticks share one scale.
  */
-function KindBars({ totals, goals, span }: { totals: KindTotal[]; goals: PracticeGoals; span: number }) {
+export function KindBars({ totals, goals, span }: { totals: KindTotal[]; goals: PracticeGoals; span: number }) {
   const accent = useAccent();
   const c = useAppColors();
   const bt = useBreathTheme();

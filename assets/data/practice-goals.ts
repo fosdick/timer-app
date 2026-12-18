@@ -7,13 +7,18 @@
  * week ... that will give the existing line charts a reference. default the
  * goals to yoga 40Min 4 day / week, pranayama 15min 3 days and meditation 20
  * min 3 days."
+ *
+ * Days are out of the last 7, a rolling window ending today, never a calendar
+ * week: "I don't want goals to track as weekly, it should just be the last 7
+ * days ... it's a bit of a cop-out to hit a weekly goal on thursday and not
+ * start again till monday, espeically when sadhana is daily".
  */
 import type { PracticeKind } from "./practice-log";
 
 export interface PracticeGoal {
   /** Minutes a practice day. 0 = no goal for this tab. */
   minPerDay: number;
-  /** Practice days a week, 1–7. */
+  /** Practice days out of the last 7 (rolling, not a calendar week), 1–7. */
   daysPerWeek: number;
 }
 
@@ -25,6 +30,8 @@ export const GOAL_KINDS: PracticeKind[] = ["yoga", "breath", "meditation"];
 export const MAX_GOAL_MIN = 4 * 60;
 export const MIN_GOAL_DAYS = 1;
 export const MAX_GOAL_DAYS = 7;
+/** Goals are measured over the last 7 days, today included. */
+export const GOAL_SPAN_DAYS = 7;
 
 export const DEFAULT_PRACTICE_GOALS: PracticeGoals = {
   yoga: { minPerDay: 40, daysPerWeek: 4 },

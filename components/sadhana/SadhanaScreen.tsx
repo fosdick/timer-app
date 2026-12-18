@@ -9,11 +9,14 @@
  * to its tab and starts that practice right away (see sadhana-launch.tsx).
  * For now the cards are the starters in assets/data/sadhana.ts; saving your
  * own is the next step.
+ *
+ * Goals is always there too, as a circle (or the first row of the list): it
+ * opens the Goals dialog, the goals and the last 7 days against them.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { localDateOf, practiceDaysByCard } from "@/assets/data/practice-log";
+import { localDateOf, practiceDaysByCard, recentSummary } from "@/assets/data/practice-log";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { SadhanaSphere } from "./SadhanaSphere";
 import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
@@ -21,6 +24,7 @@ import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-the
 import { useUserPreferences, useYogaTheme } from "@/components/user-preferences-context";
 import { useSadhanaLaunch } from "./sadhana-launch";
 import { useEditSadhanaCard, useSadhanaCards } from "./sadhana-cards";
+import { GoalsDialog } from "./GoalsDialog";
 
 export default function SadhanaScreen() {
   const t = useBreathTheme();
@@ -31,6 +35,11 @@ export default function SadhanaScreen() {
   const { cards, loaded } = useSadhanaCards();
   const editor = useEditSadhanaCard();
   const [days, setDays] = useState<Record<string, number>>({});
+  const [practiceDays, setPracticeDays] = useState(0);
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const openGoals = useCallback(() => setGoalsOpen(true), []);
+  const goalsOrb = useMemo(() => ({ days: practiceDays, onOpen: openGoals }), [practiceDays, openGoals]);
+  const dialog = <GoalsDialog visible={goalsOpen} onClose={() => setGoalsOpen(false)} />;
   const span = useUserPreferences().prefs.frequencyWindowDays;
 
   // Re-read the log each time the tab comes into view, so a practice just
@@ -39,7 +48,10 @@ export default function SadhanaScreen() {
     useCallback(() => {
       let live = true;
       loadPracticeLog().then((log) => {
-        if (live) setDays(practiceDaysByCard(log, localDateOf(new Date()), span));
+        if (!live) return;
+        const today = localDateOf(new Date());
+        setDays(practiceDaysByCard(log, today, span));
+        setPracticeDays(recentSummary(log, today, span).days);
       });
       return () => {
         live = false;
@@ -55,8 +67,16 @@ export default function SadhanaScreen() {
           <Text style={styles.subtitle}>Your daily practice</Text>
         </View>
         {loaded ? (
-          <SadhanaSphere cards={cards} days={days} span={span} onBegin={launch} onEdit={editor.edit} />
+          <SadhanaSphere
+            cards={cards}
+            days={days}
+            span={span}
+            onBegin={launch}
+            onEdit={editor.edit}
+            goals={goalsOrb}
+          />
         ) : null}
+        {dialog}
       </View>
     );
   }
@@ -66,6 +86,20 @@ export default function SadhanaScreen() {
       <Text style={[typography.h2, styles.title]}>Sadhana</Text>
       <Text style={styles.subtitle}>Your daily practice. One press to begin.</Text>
       <View style={styles.list}>
+        <Pressable
+          testID="sadhana-goals"
+          accessibilityRole="button"
+          accessibilityLabel="Goals"
+          accessibilityHint="Opens your goals and the last 7 days"
+          onPress={openGoals}
+          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+        >
+          <View style={styles.cardText}>
+            <Text style={styles.name}>Goals</Text>
+            <Text style={styles.detail}>Your goals and the last 7 days</Text>
+          </View>
+          <Text style={styles.begin}>Open</Text>
+        </Pressable>
         {cards.map((card) => (
           <Card
             key={card.id}
@@ -82,6 +116,7 @@ export default function SadhanaScreen() {
           </Text>
         ) : null}
       </View>
+      {dialog}
     </ScrollView>
   );
 }

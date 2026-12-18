@@ -14,6 +14,10 @@
  *   Preference, default 14) its card was practised: days, not minutes, so a
  *   6-minute sit and a 40-minute flow weigh the same for showing up.
  *
+ * - One circle is not a card: Goals, always there, which opens the Goals
+ *   dialog instead of a practice. It cannot be edited; its size is the days
+ *   practised at all in the window.
+ *
  * The geometry is pure and tested in assets/utils/sphere.ts. The animation
  * loop runs only while the tab is in view and the app is active, and with
  * Reduce Motion on the globe does not drift.
@@ -68,6 +72,22 @@ interface Touch {
   dragging: boolean;
 }
 
+/** The Goals circle: not a practice, so not a card. */
+export interface GoalsOrb {
+  /** Days practised (any tab) within the frequency window: sizes the circle. */
+  days: number;
+  onOpen: () => void;
+}
+
+const GOALS_ID = "__goals";
+
+/** A circle on the globe: a saved card, or the Goals circle (no card). */
+interface Item {
+  id: string;
+  name: string;
+  card?: SadhanaCard;
+}
+
 /** The pencil while it is being dragged: where it is drawn, and the circle under it. */
 interface Pen {
   x: number;
@@ -82,6 +102,7 @@ export function SadhanaSphere({
   span,
   onBegin,
   onEdit,
+  goals,
 }: {
   cards: readonly SadhanaCard[];
   /** Practice days within the frequency window, by card id. */
@@ -90,6 +111,8 @@ export function SadhanaSphere({
   span: number;
   onBegin: (card: SadhanaCard) => void;
   onEdit: (card: SadhanaCard) => void;
+  /** The Goals circle, first on the globe. */
+  goals?: GoalsOrb;
 }) {
   const accent = useAccent();
   const c = useAppColors();
@@ -99,12 +122,25 @@ export function SadhanaSphere({
   const [, setFrame] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
 
-  const points = useMemo(() => spherePoints(cards.length), [cards.length]);
-  const bases = useMemo(() => cards.map((card) => baseSize(days[card.id] ?? 0, span)), [cards, days, span]);
+  const hasGoals = !!goals;
+  const items = useMemo<Item[]>(
+    () => [
+      ...(hasGoals ? [{ id: GOALS_ID, name: "Goals" }] : []),
+      ...cards.map((card) => ({ id: card.id, name: card.name, card })),
+    ],
+    [cards, hasGoals],
+  );
+  const goalsDays = goals?.days ?? 0;
+  const itemDays = useCallback(
+    (it: Item) => (it.card ? (days[it.card.id] ?? 0) : goalsDays),
+    [days, goalsDays],
+  );
+  const points = useMemo(() => spherePoints(items.length), [items.length]);
+  const bases = useMemo(() => items.map((it) => baseSize(itemDays(it), span)), [items, itemDays, span]);
   const stage = useMemo(() => {
-    const rad = sphereRadius(cards.length, box.w);
+    const rad = sphereRadius(items.length, box.w);
     return { cx: box.w / 2, cy: box.h / 2, rad, scale: box.w / 390 };
-  }, [box, cards.length]);
+  }, [box, items.length]);
 
   // Everything the loop and the touch handlers read lives in refs, so they
   // always see the current cards even though they were created once.
@@ -120,8 +156,8 @@ export function SadhanaSphere({
   const live = useRef(false); // tab in view and app active
   const reduceRef = useRef(false);
   reduceRef.current = reduceMotion;
-  const latest = useRef({ cards, points, bases, stage, onBegin, onEdit });
-  latest.current = { cards, points, bases, stage, onBegin, onEdit };
+  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals });
+  latest.current = { items, points, bases, stage, onBegin, onEdit, goals };
 
   // A card removed while gliding to it: forget the glide.
   if (focus.current !== null && focus.current >= points.length) focus.current = null;
@@ -202,26 +238,27 @@ export function SadhanaSphere({
     run(); // Reduce Motion turned off: start drifting again
   }, [reduceMotion, run]);
 
-  // Open on the most-practised card, until the first touch.
+  // Open on the most-practised card (never Goals), until the first touch.
   useEffect(() => {
     if (touched.current || cards.length === 0) return;
-    let best = 0;
-    cards.forEach((card, i) => {
-      if ((days[card.id] ?? 0) > (days[cards[best].id] ?? 0)) best = i;
+    let best = -1;
+    items.forEach((it, i) => {
+      if (it.card && (best < 0 || itemDays(it) > itemDays(items[best]))) best = i;
     });
     focus.current = best;
     run();
-  }, [cards, days, run]);
+  }, [items, cards.length, itemDays, run]);
 
-  // A new card (saved from a tab): glide it into view so it is seen.
+  // A new card (saved from a tab): glide it into view so it is seen. Cards
+  // come after Goals, so the newest is the last circle.
   const prevCount = useRef(cards.length);
   useEffect(() => {
     if (cards.length > prevCount.current && touched.current) {
-      focus.current = cards.length - 1;
+      focus.current = items.length - 1;
       run();
     }
     prevCount.current = cards.length;
-  }, [cards.length, run]);
+  }, [cards.length, items.length, run]);
 
   // ── touch ───────────────────────────────────────────────────────────────
   const responder = useMemo(
@@ -268,7 +305,7 @@ export function SadhanaSphere({
           const t = touch.current;
           touch.current = null;
           if (!t) return;
-          const { cards: cs, points: pts, bases: bs, stage: st, onBegin: begin } = latest.current;
+          const { items: its, points: pts, bases: bs, stage: st, onBegin: begin, goals: g } = latest.current;
           if (t.dragging) {
             // Held still before letting go: no fling.
             if (performance.now() - t.lt > 80) vel.current = [0, 0];
@@ -279,7 +316,10 @@ export function SadhanaSphere({
           if (hit === null) return run();
           if (orbs.find((o) => o.index === hit)?.centred) {
             focus.current = null;
-            return begin(cs[hit]);
+            const card = its[hit]?.card;
+            if (card) return begin(card);
+            g?.onOpen();
+            return run();
           }
           vel.current = [0, 0];
           focus.current = hit;
@@ -331,8 +371,9 @@ export function SadhanaSphere({
             Alert.alert("Edit a practice", "Drag the pencil onto a circle to rename or delete it.");
             return;
           }
-          const card = p.target !== null ? latest.current.cards[p.target] : undefined;
-          if (card) latest.current.onEdit(card);
+          const it = p.target !== null ? latest.current.items[p.target] : undefined;
+          if (it?.card) latest.current.onEdit(it.card);
+          else if (it) Alert.alert("Goals stays", "Tap Goals to change your goals.");
         },
         onPanResponderTerminate: () => {
           pen.current = null;
@@ -363,16 +404,17 @@ export function SadhanaSphere({
           </Text>
         ) : null}
         {orbs.map((o) => {
-          const card = cards[o.index];
-          if (!card) return null;
-          const n = days[card.id] ?? 0;
+          const it = items[o.index];
+          if (!it) return null;
+          const card = it.card;
+          const n = itemDays(it);
           const isTarget = target === o.index;
           const fs = Math.max(10, Math.min(18, o.size * 0.13));
           return (
             <View
-              key={card.id}
+              key={it.id}
               pointerEvents="none"
-              testID={`sphere-${card.id}`}
+              testID={card ? `sphere-${card.id}` : "sphere-goals"}
               style={[
                 styles.orb,
                 {
@@ -395,11 +437,11 @@ export function SadhanaSphere({
                   style={[styles.name, { fontSize: fs, color: c.headerLiteShade }]}
                   // One word gets one line, so it shrinks to fit instead of
                   // breaking mid-word ("Vinyas / a"); several words may wrap.
-                  numberOfLines={/\s/.test(card.name.trim()) ? 2 : 1}
+                  numberOfLines={/\s/.test(it.name.trim()) ? 2 : 1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.6}
                 >
-                  {card.name}
+                  {it.name}
                 </Text>
               ) : null}
               {o.size > 100 ? (
@@ -411,10 +453,16 @@ export function SadhanaSphere({
                   numberOfLines={1}
                 >
                   {isTarget
-                    ? "Let go to edit"
-                    : o.centred
-                      ? "Tap to begin"
-                      : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`}
+                    ? card
+                      ? "Let go to edit"
+                      : "Not editable"
+                    : !card
+                      ? o.centred
+                        ? "Tap to open"
+                        : "Last 7 days"
+                      : o.centred
+                        ? "Tap to begin"
+                        : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`}
                 </Text>
               ) : null}
             </View>
@@ -452,7 +500,9 @@ export function SadhanaSphere({
       <Text style={[styles.hint, { color: bt.label }]}>
         {penNow?.moved
           ? target !== null
-            ? `Let go to edit ${cards[target]?.name ?? ""}`
+            ? items[target]?.card
+              ? `Let go to edit ${items[target]?.name ?? ""}`
+              : "Goals can't be edited here"
             : "Move the pencil onto a circle"
           : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · drag the pencil onto a circle to edit"}
       </Text>

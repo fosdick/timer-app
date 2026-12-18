@@ -17,17 +17,18 @@ import { useAccent, useAppColors, useAppStyles, useUserPreferences } from "@/com
 import { useBreathTheme } from "@/components/breath/breath-theme";
 
 /**
- * Goals, one row per tab: minutes a day (HH:MM, tap to pick) and days a week
- * (− N +). Sits right above Practice history, whose bars draw them as a marker.
+ * Goals, one row per tab: minutes a day (HH:MM, tap to pick) and days out of
+ * the last 7 (− N +). Sits right above Practice history, whose bars draw them
+ * as a marker, and in the Goals dialog on Sadhana (`compact`: less margin).
  */
-export function PracticeGoals() {
+export function PracticeGoals({ compact = false }: { compact?: boolean }) {
   const accent = useAccent();
   const { prefs, setPracticeGoal } = useUserPreferences();
   const { picker: pickerStyles } = useAppStyles();
   const [editing, setEditing] = useState<PracticeKind | null>(null);
 
   return (
-    <View style={styles.block} testID="practice-goals">
+    <View style={[styles.block, compact && styles.compact]} testID="practice-goals">
       <Text style={[styles.title, { color: accent.muted }]}>Goals</Text>
       {GOAL_KINDS.map((kind) => (
         <GoalRow
@@ -123,15 +124,15 @@ function GoalRow({
           disabled={atMin}
           onPress={() => step(-1)}
           accessibilityRole="button"
-          accessibilityLabel={`Fewer ${label} days a week`}
+          accessibilityLabel={`Fewer ${label} days`}
         >
           <Text style={[styles.stepText, { color: bt.muted }]}>−</Text>
         </TouchableOpacity>
-        <View style={styles.days} accessible accessibilityLabel={`${goal.daysPerWeek} days a week`}>
+        <View style={styles.days} accessible accessibilityLabel={`${goal.daysPerWeek} of the last 7 days`}>
           <Text testID={`goal-${kind}-days`} style={[styles.value, { color: bt.muted }]}>
             {goal.daysPerWeek}
           </Text>
-          <Text style={[styles.unit, { color: bt.muted }]}>days/wk</Text>
+          <Text style={[styles.unit, { color: bt.muted }]}>of 7 days</Text>
         </View>
         <TouchableOpacity
           testID={`goal-${kind}-plus`}
@@ -139,7 +140,7 @@ function GoalRow({
           disabled={atMax}
           onPress={() => step(1)}
           accessibilityRole="button"
-          accessibilityLabel={`More ${label} days a week`}
+          accessibilityLabel={`More ${label} days`}
         >
           <Text style={[styles.stepText, { color: bt.muted }]}>+</Text>
         </TouchableOpacity>
@@ -150,6 +151,7 @@ function GoalRow({
 
 const styles = StyleSheet.create({
   block: { marginTop: 28, paddingHorizontal: 20, gap: 12 },
+  compact: { marginTop: 0, paddingHorizontal: 18 },
   title: { fontSize: 14, letterSpacing: 0.5, textTransform: "uppercase" },
   row: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 52 },
   label: { flex: 1, fontSize: 15 },
