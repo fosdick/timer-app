@@ -32,7 +32,6 @@ import { useUserPreferences, useYogaTheme } from "@/components/user-preferences-
 import { useSadhanaLaunch } from "./sadhana-launch";
 import { useEditSadhanaCard, useSadhanaCards } from "./sadhana-cards";
 import { GoalsDialog } from "./GoalsDialog";
-import { GoalsReward } from "./GoalsReward";
 
 export default function SadhanaScreen() {
   const t = useBreathTheme();
@@ -50,7 +49,7 @@ export default function SadhanaScreen() {
   const openGoals = useCallback(() => setGoalsOpen(true), []);
   // One ring per tab, last 7 days; recomputed when a goal is edited in the dialog.
   const rings = useMemo(
-    () => lastWeek.map((t) => goalProgress(practiceGoals[t.kind], t)),
+    () => lastWeek.map((t) => ({ kind: t.kind, ...goalProgress(practiceGoals[t.kind], t) })),
     [lastWeek, practiceGoals],
   );
   const goalsOrb = useMemo(() => ({ days: practiceDays, rings, onOpen: openGoals }), [practiceDays, rings, openGoals]);
@@ -92,7 +91,6 @@ export default function SadhanaScreen() {
           />
         ) : null}
         {dialog}
-        <GoalsReward />
       </View>
     );
   }

@@ -4,13 +4,15 @@
  * words (2026-12-17): "the reward can show next time the app opens. i don't
  * want to interupt the practice with gamification."
  *
- * Checked once per launch. It celebrates goals met now that were not met when
- * the app last looked (assets/data/practice-goals.ts: newlyMet), so a goal that
- * lapses and is met again blooms again. Tap anywhere to dismiss early. Silent:
- * no bell. Never in screenshot builds.
+ * Checked on each open: a launch, or a return from the background (the user
+ * rarely closes the app). Shown over whichever tab is up (mounted in the tabs
+ * layout). It celebrates goals met now that were not met when the app last
+ * looked (assets/data/practice-goals.ts: newlyMet), so a goal that lapses and
+ * is met again blooms again. Tap anywhere to dismiss early. Silent: no bell.
+ * Never in screenshot builds.
  */
-import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, AppState, Easing, Pressable, StyleSheet, Text } from "react-native";
 
 import { KIND_LABEL, localDateOf, totalsByKind, type PracticeKind } from "@/assets/data/practice-log";
 import {
@@ -26,9 +28,10 @@ import { SCREENSHOT_MODE } from "@/constants/screenshot-mode";
 import { LotusVisual } from "@/components/breath/LotusVisual";
 import { useAccent } from "@/components/user-preferences-context";
 
-const SEEN_KEY = "goals_seen_met";
+// v2: the first key was only ever checked on a cold launch; starting fresh
+// lets goals already met bloom once on the build that checks on every open.
+const SEEN_KEY = "goals_seen_met_v2";
 const HOLD_MS = 3800;
-let checkedThisLaunch = false;
 
 /** "Yoga goal met", "Yoga and Meditation goals met", "Yoga, Pranayama and Meditation goals met". */
 export function rewardTitle(kinds: readonly PracticeKind[]): string {
@@ -43,9 +46,11 @@ export function GoalsReward() {
   const fade = useRef(new Animated.Value(0)).current;
   const bloom = useRef(new Animated.Value(0.2)).current;
 
-  useEffect(() => {
-    if (checkedThisLaunch || SCREENSHOT_MODE) return;
-    checkedThisLaunch = true;
+  const showing = useRef(false);
+  showing.current = kinds.length > 0;
+
+  const check = useCallback(() => {
+    if (SCREENSHOT_MODE || showing.current) return;
     (async () => {
       // Goals straight from storage, not the context, which may still hold the
       // defaults this early in a launch.
@@ -61,9 +66,24 @@ export function GoalsReward() {
       const met = metKinds(goals, done);
       storeData(SEEN_KEY, { goalsSeenMet: met });
       const fresh = newlyMet(met, parseSeenMet(seen?.goalsSeenMet));
-      if (fresh.length > 0) setKinds(fresh);
+      if (fresh.length > 0) {
+        fade.setValue(0);
+        bloom.setValue(0.2);
+        setKinds(fresh);
+      }
     })();
-  }, []);
+  }, [fade, bloom]);
+
+  // On launch, and on every return from the background.
+  useEffect(() => {
+    check();
+    let prev = AppState.currentState;
+    const sub = AppState.addEventListener("change", (next) => {
+      if (prev === "background" && next === "active") check();
+      prev = next;
+    });
+    return () => sub.remove();
+  }, [check]);
 
   useEffect(() => {
     if (kinds.length === 0) return;

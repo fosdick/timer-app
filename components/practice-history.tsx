@@ -17,6 +17,7 @@ import { GOAL_SPAN_DAYS, goalProgress, goalSec, type PracticeGoals } from "@/ass
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { useAccent, useAppColors, useUserPreferences } from "@/components/user-preferences-context";
 import { useBreathTheme } from "@/components/breath/breath-theme";
+import { DISCIPLINE_COLORS } from "@/assets/theme/discipline-colors";
 
 const PAGE = 30;
 
@@ -122,10 +123,12 @@ export function PracticeHistory() {
 /**
  * One row per tab, always over the last 7 days: its name, a bar for the time
  * practised, and the sessions and time written out, so the numbers never depend
- * on reading the bar. The tab's implied time goal (minutes × days, from Goals)
- * is a tick on the rail; the longest of any time or goal is full width, so bars
- * and ticks share one scale. A met goal (either test: enough days or enough
- * time) turns the bar bright and says "✓ Met". The days goal is not drawn.
+ * on reading the bar. Each bar is in its discipline's colour (the same as its
+ * ring on Sadhana), with a dot of it beside the name. The tab's implied time
+ * goal (minutes × days, from Goals) is a tick on the rail; the longest of any
+ * time or goal is full width, so bars and ticks share one scale. A met goal
+ * (either test: enough days or enough time) says "✓ Met". The days goal is
+ * not drawn.
  */
 export function KindBars({ totals, goals }: { totals: KindTotal[]; goals: PracticeGoals }) {
   const accent = useAccent();
@@ -149,7 +152,10 @@ export function KindBars({ totals, goals }: { totals: KindTotal[]; goals: Practi
             accessible
             accessibilityLabel={`${KIND_LABEL[t.kind]}: ${done}${goalLine ? `. ${goalLine.replace("✓ ", "")}` : ""}`}
           >
-            <Text style={[styles.barLabel, { color: c.headerLiteShade }]}>{KIND_LABEL[t.kind]}</Text>
+            <View style={styles.labelRow}>
+              <View style={[styles.dot, { backgroundColor: DISCIPLINE_COLORS[t.kind] }]} />
+              <Text style={[styles.barLabel, { color: c.headerLiteShade }]}>{KIND_LABEL[t.kind]}</Text>
+            </View>
             <View style={[styles.rail, { backgroundColor: accent.trackOff }]}>
               {t.totalSec > 0 ? (
                 <View
@@ -157,7 +163,7 @@ export function KindBars({ totals, goals }: { totals: KindTotal[]; goals: Practi
                     styles.fill,
                     {
                       width: `${Math.max(3, (t.totalSec / max) * 100)}%`,
-                      backgroundColor: met ? accent.bright : accent.track,
+                      backgroundColor: DISCIPLINE_COLORS[t.kind],
                     },
                   ]}
                 />
@@ -165,7 +171,7 @@ export function KindBars({ totals, goals }: { totals: KindTotal[]; goals: Practi
               {target(t) > 0 ? (
                 <View
                   testID={`goal-tick-${t.kind}`}
-                  style={[styles.tick, { left: `${Math.min(100, (target(t) / max) * 100)}%`, backgroundColor: accent.bright }]}
+                  style={[styles.tick, { left: `${Math.min(100, (target(t) / max) * 100)}%`, backgroundColor: c.headerLiteShade }]}
                 />
               ) : null}
             </View>
@@ -192,6 +198,8 @@ const styles = StyleSheet.create({
   bars: { gap: 10, marginTop: 2, marginBottom: 4 },
   barRow: { gap: 4 },
   barLabel: { fontSize: 14 },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   // Not clipped: the goal tick stands taller than the bar.
   rail: { height: 8, borderRadius: 4, overflow: "visible" },
   tick: { position: "absolute", top: -3, width: 2, height: 14, marginLeft: -1, borderRadius: 1 },

@@ -1,15 +1,30 @@
 import { PROMO_SHOW_MS, shouldShowPromo, type PromoState } from "../remove-ads-promo";
 
-const base: PromoState = { adsResolved: true, displayAds: true, screenshotMode: false, alreadyShown: false };
+const base: PromoState = {
+  adsResolved: true,
+  displayAds: true,
+  screenshotMode: false,
+  pathname: "/",
+  shownOn: [],
+};
 
 describe("the remove-ads promo", () => {
-  it("stays 5 seconds", () => {
-    expect(PROMO_SHOW_MS).toBe(5000);
+  it("stays 10 seconds: 5, plus 5 extra", () => {
+    expect(PROMO_SHOW_MS).toBe(10000);
   });
 
-  it("shows once a launch to someone who still sees ads", () => {
+  it("shows once on each tab per open", () => {
     expect(shouldShowPromo(base)).toBe(true);
-    expect(shouldShowPromo({ ...base, alreadyShown: true })).toBe(false);
+    expect(shouldShowPromo({ ...base, shownOn: ["/"] })).toBe(false);
+    expect(shouldShowPromo({ ...base, pathname: "/yoga", shownOn: ["/"] })).toBe(true);
+    for (const pathname of ["/", "/pranayama", "/yoga", "/meditation"]) {
+      expect(shouldShowPromo({ ...base, pathname })).toBe(true);
+    }
+  });
+
+  it("shows only on the four tabs, not on settings or preferences", () => {
+    expect(shouldShowPromo({ ...base, pathname: "/settings" })).toBe(false);
+    expect(shouldShowPromo({ ...base, pathname: "/user-preferences" })).toBe(false);
   });
 
   it("hides when the ads are removed: a purchase or the promo code", () => {
