@@ -19,6 +19,7 @@ import {
   parseLog,
   pauseSession,
   PracticeSession,
+  removeSession,
   resumeSession,
   SessionMeta,
 } from "../practice-log";
@@ -100,6 +101,14 @@ describe("practice log", () => {
     expect(onReturnToApp(s, back, false)).toBe("keep");
     const rec = closeSession(resumeSession(s, back), back + sec(60), false)!;
     expect(rec.durationSec).toBe(660); // the time away is not counted
+  });
+
+  it("removes one session by id and leaves the rest", () => {
+    const a = closeSession(openSession("yoga", nadi, T0), T0 + sec(60), false)!;
+    const b = closeSession(openSession("breath", nadi, T0 + sec(100)), T0 + sec(200), false)!;
+    const log = appendSession(appendSession(emptyLog(), a), b);
+    expect(removeSession(log, a.id).sessions.map((x) => x.id)).toEqual([b.id]);
+    expect(removeSession(log, "nope").sessions).toHaveLength(2);
   });
 
   it("appends in time order, dedupes by id, and caps the history", () => {

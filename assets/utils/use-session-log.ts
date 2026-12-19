@@ -32,6 +32,7 @@ import {
   parseLog,
   pauseSession,
   PracticeKind,
+  removeSession,
   PracticeLog,
   resumeSession,
   SessionMeta,
@@ -57,6 +58,15 @@ export async function loadPracticeLog(): Promise<PracticeLog> {
   } catch {
     return parseLog(null);
   }
+}
+
+/** Delete one logged session; resolves to the log as it now stands. */
+export function deletePracticeSession(id: string): Promise<PracticeLog> {
+  return enqueue(async () => {
+    const log = removeSession(await loadPracticeLog(), id);
+    await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(log));
+    return log;
+  });
 }
 
 function record(s: OpenSession, atMs: number, finished: boolean): Promise<void> {

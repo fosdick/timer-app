@@ -182,6 +182,11 @@ export function appendSession(log: PracticeLog, rec: PracticeSession): PracticeL
   return { v: 1, sessions: sessions.slice(-MAX_SESSIONS) };
 }
 
+/** The log without one session (swipe-to-delete in Practice history). */
+export function removeSession(log: PracticeLog, id: string): PracticeLog {
+  return { v: 1, sessions: log.sessions.filter((x) => x.id !== id) };
+}
+
 /** Accept whatever is in storage; anything unrecognised becomes an empty log. */
 export function parseLog(raw: unknown): PracticeLog {
   if (raw && typeof raw === "object" && Array.isArray((raw as PracticeLog).sessions)) {
