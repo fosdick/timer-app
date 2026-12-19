@@ -9,7 +9,8 @@
  *            which ends a paused session
  *
  * plus `meta()`, read once when a session opens (name, plan, settings, card).
- * Pauses keep the session open; ten idle minutes, leaving the screen, or the
+ * Pauses keep the session open, and putting the app away is a pause (time
+ * away is never practice). Ten idle minutes, leaving the screen, or the
  * app being killed end it. The open session is saved as "pending" on every
  * pause, every 30 s while running, and when the app goes to the background, so
  * a force-quit still gets logged (up to the last save) on the next launch,
@@ -26,6 +27,7 @@ import {
   closeSession,
   isStale,
   openSession,
+  onReturnToApp,
   OpenSession,
   parseLog,
   pauseSession,
@@ -157,13 +159,30 @@ export function useSessionLog(kind: PracticeKind, { active, finished, atRest, me
     return () => clearInterval(id);
   }, [active]);
 
-  // Going to the background: save where we are (the practice may keep running).
+  // Leaving the app pauses the session: iOS suspends the app, so time away is
+  // not practice (see practice-log.ts). Only "background" pauses; "inactive"
+  // (a pulled-down notification, a call banner) leaves the timers running.
+  // Coming back resumes it, or closes it if the app was away IDLE_CLOSE_MS.
+  const activeRef = useRef(active);
+  activeRef.current = active;
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active" && open.current) savePending(open.current, Date.now());
+      const s = open.current;
+      if (!s) return;
+      const now = Date.now();
+      if (state === "background") {
+        open.current = pauseSession(s, now);
+        savePending(open.current, now);
+      } else if (state === "active") {
+        const next = onReturnToApp(s, now, activeRef.current);
+        if (next === "close") end(false);
+        else if (next === "resume") open.current = resumeSession(s, now);
+      } else {
+        savePending(s, now);
+      }
     });
     return () => sub.remove();
-  }, []);
+  }, [end]);
 
   // Leaving the screen for good ends the session.
   useEffect(() => () => end(false), [end]);

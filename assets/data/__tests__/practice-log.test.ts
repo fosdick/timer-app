@@ -14,6 +14,7 @@ import {
   IDLE_CLOSE_MS,
   isStale,
   MAX_SESSIONS,
+  onReturnToApp,
   openSession,
   parseLog,
   pauseSession,
@@ -81,6 +82,24 @@ describe("practice log", () => {
     expect(isStale(s, T0 + sec(60) + IDLE_CLOSE_MS - 1)).toBe(false);
     expect(isStale(s, T0 + sec(60) + IDLE_CLOSE_MS)).toBe(true);
     expect(isStale(resumeSession(s, T0 + sec(61)), T0 + sec(60) + IDLE_CLOSE_MS * 2)).toBe(false);
+  });
+
+  it("does not count time away from the app (2026-12-18 yoga over-count)", () => {
+    // Practise 30 min, put the app away mid-flow, come back 40 min later.
+    let s = openSession("yoga", nadi, T0);
+    s = pauseSession(s, T0 + sec(1800)); // the app went to the background
+    const back = T0 + sec(1800 + 2400);
+    expect(onReturnToApp(s, back, true)).toBe("close");
+    expect(closeSession(s, back, false)!.durationSec).toBe(1800);
+  });
+
+  it("picks the session up again when back within the idle window", () => {
+    const s = pauseSession(openSession("yoga", nadi, T0), T0 + sec(600));
+    const back = T0 + sec(600) + IDLE_CLOSE_MS - 1;
+    expect(onReturnToApp(s, back, true)).toBe("resume");
+    expect(onReturnToApp(s, back, false)).toBe("keep");
+    const rec = closeSession(resumeSession(s, back), back + sec(60), false)!;
+    expect(rec.durationSec).toBe(660); // the time away is not counted
   });
 
   it("appends in time order, dedupes by id, and caps the history", () => {

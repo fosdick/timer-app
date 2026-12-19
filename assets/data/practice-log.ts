@@ -13,6 +13,12 @@
  * Duration is ACTIVE practice time, not wall time: pauses don't count, so a sit
  * paused for a phone call still logs only the minutes sat. A session that sits
  * idle for IDLE_CLOSE_MS is treated as over; starting again opens a new one.
+ *
+ * Leaving the app is a pause too. iOS suspends the app in the background, so
+ * the timers stop and nothing practised can be counted there. Jarvis ends a
+ * yoga practice by putting the app away rather than pressing Stop, and before
+ * this the time away was logged whenever the app came back alive (2026-12-18:
+ * two flows logged 29 and 41 minutes more than their holds).
  */
 
 export type PracticeKind = "yoga" | "breath" | "meditation";
@@ -112,6 +118,18 @@ export function bumpCount(s: OpenSession, key: string, by = 1): OpenSession {
 export function activeSeconds(s: OpenSession, nowMs: number): number {
   const running = s.activeSinceMs !== null ? Math.max(0, nowMs - s.activeSinceMs) : 0;
   return (s.activeMs + running) / 1000;
+}
+
+/**
+ * The app came back to the foreground with a session open (paused when it left).
+ * close: away long enough that the session is over; it is logged with the time
+ *        banked before leaving, and a still-running timer does not start a new one.
+ * resume: back within IDLE_CLOSE_MS and the practice is still running.
+ * keep:   back within IDLE_CLOSE_MS but the practice is paused; leave it paused.
+ */
+export function onReturnToApp(s: OpenSession, nowMs: number, practiceActive: boolean): "close" | "resume" | "keep" {
+  if (isStale(s, nowMs)) return "close";
+  return practiceActive ? "resume" : "keep";
 }
 
 /** True when a paused session has been idle long enough to count as over. */

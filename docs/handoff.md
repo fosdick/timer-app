@@ -44,6 +44,7 @@ Pushed to `origin` (github.com/fosdick/timer-app):
 | `dev-yoga-stop-quiet` | Yoga Stop is silent (canon 14 amended) |
 | `dev-meditation-resume` | Meditation Stop pauses, Start resumes |
 | `dev-brain` | This handoff, `ideas/`, the session ritual |
+| `dev-session-background` | Putting the app away pauses the session log (not on the phone yet) |
 
 Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 `dev-goals-reward`): the App Store screenshot pipeline, one Meditation shot proven 2026-12-17.
@@ -57,6 +58,11 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
   not yet run).
 - Canon nominees from the goals and resume work, not yet put to Jarvis.
 - Japa resume (the cut-off chant replays whole) is unit-tested but not yet heard on the phone.
+- **Goals dive (2026-12-18), still brainstorming:** split into today's ring plus 7-day beads
+  ("I compressed that idea into one"); testing aids: clear history (with undo), swipe-to-delete
+  a history row, session detail with how it ended. Also: should testing blips count as a day?
+- Record when and how a session ended (Stop, background, idle, app killed). The log has no end
+  time, so the 12-18 over-count had to be inferred.
 
 ## Decisions worth remembering (recent)
 
@@ -65,3 +71,6 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
   practice end: "i don't want to interupt the practice with gamification".
 - Stop pauses on Pranayama and Meditation; the button always reads Start, never "Resume".
   Yoga's Stop is silent.
+- Time away from the app is never practice. Jarvis ends Yoga by putting the app away, not
+  Stop; the phone log showed 12-16 and 12-17 flows logging 29 and 41 extra minutes. Backgrounding
+  now pauses the session; back within 10 min resumes it, later closes it.
