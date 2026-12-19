@@ -13,6 +13,7 @@ import {
   emptyLog,
   IDLE_CLOSE_MS,
   isStale,
+  mergeLogs,
   MAX_SESSIONS,
   onReturnToApp,
   openSession,
@@ -109,6 +110,16 @@ describe("practice log", () => {
     const log = appendSession(appendSession(emptyLog(), a), b);
     expect(removeSession(log, a.id).sessions.map((x) => x.id)).toEqual([b.id]);
     expect(removeSession(log, "nope").sessions).toHaveLength(2);
+  });
+
+  it("undo of a clear restores the old sessions and keeps new ones", () => {
+    const a = closeSession(openSession("yoga", nadi, T0), T0 + sec(60), false)!;
+    const b = closeSession(openSession("breath", nadi, T0 + sec(100)), T0 + sec(200), false)!;
+    const c = closeSession(openSession("meditation", nadi, T0 + sec(900)), T0 + sec(960), false)!;
+    const cleared = appendSession(appendSession(emptyLog(), a), b);
+    const since = appendSession(emptyLog(), c);
+    expect(mergeLogs(since, cleared).sessions.map((x) => x.id)).toEqual([a.id, b.id, c.id]);
+    expect(mergeLogs(cleared, cleared).sessions).toHaveLength(2);
   });
 
   it("appends in time order, dedupes by id, and caps the history", () => {

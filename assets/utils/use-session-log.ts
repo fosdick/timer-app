@@ -26,6 +26,7 @@ import {
   bumpCount,
   closeSession,
   isStale,
+  mergeLogs,
   openSession,
   onReturnToApp,
   OpenSession,
@@ -64,6 +65,24 @@ export async function loadPracticeLog(): Promise<PracticeLog> {
 export function deletePracticeSession(id: string): Promise<PracticeLog> {
   return enqueue(async () => {
     const log = removeSession(await loadPracticeLog(), id);
+    await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(log));
+    return log;
+  });
+}
+
+/** Dev testing aid: empty the log; resolves to what was there, for Undo. */
+export function clearPracticeLog(): Promise<PracticeLog> {
+  return enqueue(async () => {
+    const was = await loadPracticeLog();
+    await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(parseLog(null)));
+    return was;
+  });
+}
+
+/** Undo a clear: put the sessions back alongside anything logged since. */
+export function restorePracticeLog(back: PracticeLog): Promise<PracticeLog> {
+  return enqueue(async () => {
+    const log = mergeLogs(await loadPracticeLog(), back);
     await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(log));
     return log;
   });

@@ -13,7 +13,7 @@
  * Goals is always there too, as a circle (or the first row of the list): it
  * opens the Goals dialog, the goals and the last 7 days against them.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import {
@@ -53,25 +53,33 @@ export default function SadhanaScreen() {
     [lastWeek, practiceGoals],
   );
   const goalsOrb = useMemo(() => ({ days: practiceDays, rings, onOpen: openGoals }), [practiceDays, rings, openGoals]);
-  const dialog = <GoalsDialog visible={goalsOpen} onClose={() => setGoalsOpen(false)} />;
-
   // Re-read the log each time the tab comes into view, so a practice just
-  // finished grows its circle.
+  // finished grows its circle, and when the Goals dialog closes (the log may
+  // have been cleared there).
+  const live = useRef(true);
+  const reload = useCallback(() => {
+    loadPracticeLog().then((log) => {
+      if (!live.current) return;
+      const today = localDateOf(new Date());
+      setDays(practiceDaysByCard(log, today, span));
+      setPracticeDays(recentSummary(log, today, span).days);
+      setLastWeek(totalsByKind(log, today, GOAL_SPAN_DAYS));
+    });
+  }, [span]);
   useFocusEffect(
     useCallback(() => {
-      let live = true;
-      loadPracticeLog().then((log) => {
-        if (!live) return;
-        const today = localDateOf(new Date());
-        setDays(practiceDaysByCard(log, today, span));
-        setPracticeDays(recentSummary(log, today, span).days);
-        setLastWeek(totalsByKind(log, today, GOAL_SPAN_DAYS));
-      });
+      live.current = true;
+      reload();
       return () => {
-        live = false;
+        live.current = false;
       };
-    }, [span]),
+    }, [reload]),
   );
+  const closeGoals = useCallback(() => {
+    setGoalsOpen(false);
+    reload();
+  }, [reload]);
+  const dialog = <GoalsDialog visible={goalsOpen} onClose={closeGoals} />;
 
   if (!screenReader) {
     return (

@@ -187,6 +187,11 @@ export function removeSession(log: PracticeLog, id: string): PracticeLog {
   return { v: 1, sessions: log.sessions.filter((x) => x.id !== id) };
 }
 
+/** Put cleared sessions back (Undo), keeping anything logged since the clear. */
+export function mergeLogs(log: PracticeLog, back: PracticeLog): PracticeLog {
+  return back.sessions.reduce(appendSession, log);
+}
+
 /** Accept whatever is in storage; anything unrecognised becomes an empty log. */
 export function parseLog(raw: unknown): PracticeLog {
   if (raw && typeof raw === "object" && Array.isArray((raw as PracticeLog).sessions)) {

@@ -50,6 +50,8 @@ set up (2026-06-10). Defaults (npm scripts wrap these — see README-deploy.md):
    bites hardest. Also walk `docs/canonical-features.md` and verify each entry holds in the
    build being shipped.
 1. Merge the feature branch → `main`; verify tests + `npx tsc --noEmit`.
+   **Dev tools off:** `constants/dev-tools.ts` must say `DEV_TOOLS = false` (or not exist) in
+   a release. It turns on testing aids such as Clear history in the Goals dialog.
 2. From main cut `build-v{NEW_VERSION}-ios-submit`.
 3. Bump the version in BOTH `package.json` and `app.json` (`expo.version`); commit and push.
 4. Build — pick one:
