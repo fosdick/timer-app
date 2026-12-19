@@ -8,8 +8,9 @@ Last updated: 2026-12-18.
 
 ## On Jarvis's phone
 
-The build from `dev-meditation-resume` (5d57fb6), installed 2026-12-17. Verdict so far:
-"overall looking good".
+The build from `dev-history-clear` (918c2ab), installed 2026-12-18: background pauses the
+session log, swipe-to-delete history rows, and the dev Clear history button (DEV_TOOLS on).
+Jarvis will clear history, practise as normal for a few days and check the charts.
 
 ## Branch stack
 
@@ -44,7 +45,7 @@ Pushed to `origin` (github.com/fosdick/timer-app):
 | `dev-yoga-stop-quiet` | Yoga Stop is silent (canon 14 amended) |
 | `dev-meditation-resume` | Meditation Stop pauses, Start resumes |
 | `dev-brain` | This handoff, `ideas/`, the session ritual |
-| `dev-session-background` | Putting the app away pauses the session log (not on the phone yet) |
+| `dev-session-background` | Putting the app away pauses the session log |
 | `dev-history-delete` | Swipe a Practice history row left to delete it |
 | `dev-history-clear` | DEV ONLY: Clear history in the Goals dialog, Undo toast; `DEV_TOOLS` must be off for release |
 
