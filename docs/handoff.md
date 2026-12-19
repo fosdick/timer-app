@@ -45,6 +45,8 @@ Pushed to `origin` (github.com/fosdick/timer-app):
 | `dev-meditation-resume` | Meditation Stop pauses, Start resumes |
 | `dev-brain` | This handoff, `ideas/`, the session ritual |
 | `dev-session-background` | Putting the app away pauses the session log (not on the phone yet) |
+| `dev-history-delete` | Swipe a Practice history row left to delete it |
+| `dev-history-clear` | DEV ONLY: Clear history in the Goals dialog, Undo toast; `DEV_TOOLS` must be off for release |
 
 Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 `dev-goals-reward`): the App Store screenshot pipeline, one Meditation shot proven 2026-12-17.
@@ -59,8 +61,9 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 - Canon nominees from the goals and resume work, not yet put to Jarvis.
 - Japa resume (the cut-off chant replays whole) is unit-tested but not yet heard on the phone.
 - **Goals dive (2026-12-18), still brainstorming:** split into today's ring plus 7-day beads
-  ("I compressed that idea into one"); testing aids: clear history (with undo), swipe-to-delete
-  a history row, session detail with how it ended. Also: should testing blips count as a day?
+  ("I compressed that idea into one"). Clear history and swipe-to-delete are built; Jarvis will
+  test for a few days, then the dev clear comes out and we decide what the live app needs.
+  Still open: session detail with how it ended; should testing blips count as a day?
 - Record when and how a session ended (Stop, background, idle, app killed). The log has no end
   time, so the 12-18 over-count had to be inferred.
 
