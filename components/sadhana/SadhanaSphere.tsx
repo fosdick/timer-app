@@ -60,6 +60,9 @@ const DRAG_SLOP = 10; // pt from where the finger went down before a touch count
 const MAX_SPIN = 6; // rad/s: the fastest a fling can turn the globe
 const HOLD_MS = 8000; // after a circle glides to the centre, the drift waits this long
 const DRIFT = [0.07, 0.018] as const; // rad/s, sideways and up/down
+const DRIFT_FPS = 15; // the idle drift redraws this often; touch, glide and fling run every frame
+const DRIFT_FRAME_MS = 1000 / DRIFT_FPS;
+const DRIFT_MAX_STEP = 0.25; // s: the longest drift step, so a stall never jumps far
 // The pencil: its resting centre in stage coordinates (from the top-right
 // corner), its size, and how far above the finger it rides while dragged.
 const PENCIL = { right: 40, top: 32, size: 48, lift: 44 };
@@ -155,6 +158,7 @@ export function SadhanaSphere({
   const pen = useRef<Pen | null>(null);
   const holdUntil = useRef(0);
   const raf = useRef<number | null>(null);
+  const nap = useRef<ReturnType<typeof setTimeout> | null>(null); // wait before the next drift frame
   const last = useRef(0);
   const live = useRef(false); // tab in view and app active
   const reduceRef = useRef(false);
@@ -168,12 +172,17 @@ export function SadhanaSphere({
   const redraw = useCallback(() => setFrame((f) => (f + 1) % 1_000_000), []);
 
   // ── animation loop ──────────────────────────────────────────────────────
+  // Touch, glide and fling run every display frame. The idle drift is slow, so
+  // it redraws at DRIFT_FPS instead: each frame re-renders the whole SVG, and at
+  // 60 fps an idle Sadhana screen kept about one CPU core busy.
   const stepRef = useRef<(now: number) => void>(() => {});
   stepRef.current = (now: number) => {
     const pts: Vec3[] = latest.current.points;
-    const dt = Math.min(0.05, (now - last.current) / 1000);
+    const elapsed = (now - last.current) / 1000;
+    const dt = Math.min(0.05, elapsed);
     last.current = now;
     let moving = true;
+    let drifting = false;
     if (touch.current || pen.current) {
       // the finger is turning it, or carrying the pencil: no motion of its own
     } else if (focus.current !== null && focus.current < pts.length) {
@@ -192,20 +201,39 @@ export function SadhanaSphere({
       raf.current = live.current ? requestAnimationFrame(tick) : null;
       return;
     } else if (!reduceRef.current && pts.length > 0) {
-      R.current = spin(R.current, DRIFT[0] * dt, DRIFT[1] * dt);
+      // Drift frames are DRIFT_FRAME_MS apart, so allow a longer step than 0.05 s.
+      const ddt = Math.min(DRIFT_MAX_STEP, elapsed);
+      R.current = spin(R.current, DRIFT[0] * ddt, DRIFT[1] * ddt);
       // Drifted until every circle faces away: bring the nearest one back.
       const near = nearestToFront(R.current, pts);
       if (near.z < RECENTRE_Z) focus.current = near.index;
+      else drifting = true;
     } else {
       moving = false; // still: stop drawing until the next touch
     }
     redraw();
-    raf.current = moving && live.current ? requestAnimationFrame(tick) : null;
+    raf.current = null;
+    if (!moving || !live.current) return;
+    if (drifting) {
+      nap.current = setTimeout(() => {
+        nap.current = null;
+        raf.current = requestAnimationFrame(tick);
+      }, DRIFT_FRAME_MS);
+    } else {
+      raf.current = requestAnimationFrame(tick);
+    }
   };
   const tick = useCallback((now: number) => stepRef.current(now), []);
 
   const run = useCallback(() => {
-    if (raf.current !== null || !live.current) return;
+    if (!live.current) return;
+    // Waiting out a drift frame: wake now, so a touch answers at once.
+    if (nap.current !== null) {
+      clearTimeout(nap.current);
+      nap.current = null;
+    } else if (raf.current !== null) {
+      return;
+    }
     last.current = performance.now();
     raf.current = requestAnimationFrame(tick);
   }, [tick]);
@@ -213,6 +241,8 @@ export function SadhanaSphere({
   const halt = useCallback(() => {
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
+    if (nap.current !== null) clearTimeout(nap.current);
+    nap.current = null;
   }, []);
 
   useFocusEffect(
