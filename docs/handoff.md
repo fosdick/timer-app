@@ -19,8 +19,8 @@ Nothing is merged to `main` since v1.3.0 (`main` = 62dcc0d, 2026-12-14). Each br
 the one above it, one concern per branch, no PRs.
 
 All `dev-*` branches are pushed to `origin` (github.com/fosdick/timer-app) as of 2026-12-20,
-with upstream tracking set, except `dev-my-sadhana-reorder` (local, Jarvis's call); `eval-1.3.0`
-stays local.
+with upstream tracking set (`dev-my-sadhana-reorder` pushed 2026-12-21); `eval-1.3.0` stays
+local.
 
 | Branch | What it holds |
 |---|---|
