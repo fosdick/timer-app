@@ -8,8 +8,9 @@ Last updated: 2026-12-20.
 
 ## On Jarvis's phone
 
-The build from `dev-my-sadhana` (3c2e682), installed 2026-12-20 late evening (My Sadhana
-sticks to the centre on a tap, double-tap opens, hold and drag out releases): everything in the stack below,
+The build from `dev-my-sadhana` (5bace27), installed 2026-12-20 late evening (My Sadhana
+sticks to the centre on a tap, double-tap opens, hold and drag out releases; gold gradient,
+lettered rim circles, near circles pass over it; practice circles in discipline colours): everything in the stack below,
 through idle drift at 15 fps, settle, weekly goals, Abhyasa and My Sadhana. DEV_TOOLS is on
 (the dev Clear history button), as in the build before. Jarvis to feel the settle, the Abhyasa
 colours and the long-press onto My Sadhana in a real morning.
@@ -19,7 +20,8 @@ colours and the long-press onto My Sadhana in a real morning.
 Nothing is merged to `main` since v1.3.0 (`main` = 62dcc0d, 2026-12-14). Each branch stacks on
 the one above it, one concern per branch, no PRs.
 
-Pushed to `origin` (github.com/fosdick/timer-app):
+All `dev-*` branches are pushed to `origin` (github.com/fosdick/timer-app) as of 2026-12-20,
+with upstream tracking set; only `eval-1.3.0` stays local.
 
 | Branch | What it holds |
 |---|---|
@@ -31,7 +33,7 @@ Pushed to `origin` (github.com/fosdick/timer-app):
 | `dev-ujjayi` | Ujjayi pattern in Pranayama (5 in, 5 out, Ocean) |
 | `dev-pronoun-wrap` | "they" no longer splits across lines |
 
-**Not pushed** (local only, at risk until pushed):
+Further down the stack:
 
 | Branch | What it holds |
 |---|---|
@@ -79,6 +81,8 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 - The next release: what merges to `main`, release notes, App Store screenshots (full tour
   not yet run).
 - Canon nominees from the goals and resume work, not yet put to Jarvis.
+- Two new nominees to put to Jarvis: the My Sadhana look (amendment to 19) and discipline
+  colours on the sphere's practice circles.
 - Japa resume (the cut-off chant replays whole) is unit-tested but not yet heard on the phone.
 - **Goals dive (2026-12-18), still brainstorming:** split into today's ring plus 7-day beads
   ("I compressed that idea into one"). Clear history and swipe-to-delete are built; Jarvis will
