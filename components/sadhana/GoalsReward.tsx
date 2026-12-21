@@ -7,8 +7,8 @@
  * Checked on each open: a launch, or a return from the background (the user
  * rarely closes the app). Shown over whichever tab is up (mounted in the tabs
  * layout). It celebrates goals met now that were not met when the app last
- * looked (assets/data/practice-goals.ts: newlyMet), so a goal that lapses and
- * is met again blooms again. Tap anywhere to dismiss early. Silent: no bell.
+ * celebrated this week (assets/data/practice-goals.ts: newlyMet), so each goal
+ * blooms once a week (canon 17). Tap anywhere to dismiss early. Silent: no bell.
  * Never in screenshot builds.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,7 +16,8 @@ import { Animated, AppState, Easing, Pressable, StyleSheet, Text } from "react-n
 
 import { KIND_LABEL, localDateOf, totalsByKind, type PracticeKind } from "@/assets/data/practice-log";
 import {
-  GOAL_SPAN_DAYS,
+  goalWeekSpan,
+  goalWeekStart,
   metKinds,
   newlyMet,
   parsePracticeGoals,
@@ -60,12 +61,16 @@ export function GoalsReward() {
         getData(SEEN_KEY),
       ]);
       const goals = parsePracticeGoals(prefs?.practiceGoals);
-      const totals = totalsByKind(log, localDateOf(new Date()), GOAL_SPAN_DAYS);
+      const today = localDateOf(new Date());
+      const week = goalWeekStart(today);
+      const totals = totalsByKind(log, today, goalWeekSpan(today));
       const done = { yoga: totals[0], breath: totals[1], meditation: totals[2] };
       for (const t of totals) done[t.kind] = t;
       const met = metKinds(goals, done);
-      storeData(SEEN_KEY, { goalsSeenMet: met });
-      const fresh = newlyMet(met, parseSeenMet(seen?.goalsSeenMet));
+      // Remember this week's celebrated goals; a new week starts empty.
+      const seenMet = parseSeenMet(seen?.goalsSeenMet, week);
+      const fresh = newlyMet(met, seenMet);
+      storeData(SEEN_KEY, { goalsSeenMet: { week, kinds: [...seenMet, ...fresh] } });
       if (fresh.length > 0) {
         fade.setValue(0);
         bloom.setValue(0.2);
@@ -111,11 +116,11 @@ export function GoalsReward() {
         style={styles.press}
         onPress={() => setKinds([])}
         accessibilityRole="button"
-        accessibilityLabel={`${rewardTitle(kinds)}, last 7 days. Dismiss`}
+        accessibilityLabel={`${rewardTitle(kinds)}, this week. Dismiss`}
       >
         <LotusVisual scale={bloom} tint={accent.bright} size={240} opacity={0.9} />
         <Text style={[styles.title, { color: accent.bright }]}>{rewardTitle(kinds)}</Text>
-        <Text style={[styles.sub, { color: accent.muted }]}>Last 7 days</Text>
+        <Text style={[styles.sub, { color: accent.muted }]}>This week</Text>
       </Pressable>
     </Animated.View>
   );

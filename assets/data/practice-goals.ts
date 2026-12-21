@@ -8,25 +8,30 @@
  * goals to yoga 40Min 4 day / week, pranayama 15min 3 days and meditation 20
  * min 3 days."
  *
- * Days are out of the last 7, a rolling window ending today, never a calendar
- * week: "I don't want goals to track as weekly, it should just be the last 7
- * days ... it's a bit of a cop-out to hit a weekly goal on thursday and not
- * start again till monday, espeically when sadhana is daily".
+ * Goals run over the calendar week, Monday to Sunday in local time, and start
+ * over at the end of Sunday (user, 2026-12-20): "it works like a weekly goal
+ * that starts over end of sunday." This reverses the rolling 7 days chosen on
+ * 2026-12-17 ("it's a bit of a cop-out to hit a weekly goal on thursday and
+ * not start again till monday"): Abhyasa now carries the daily practice, "abhyasa
+ * answers the last 7 days issue ... weekly goals is more of a beginner
+ * feature." Canon 16.
  *
- * A goal is met by EITHER test over the last 7 days (user, 2026-12-17): "it
+ * A goal is met by EITHER test over the week (user, 2026-12-17, said of the
+ * rolling 7 days; kept for the calendar week on 2026-12-20): "it
  * should be a win if any amount of yoga is done 4 times a week as well as if
  * 160 min of yoga has been done in the last 7 days. assuming the goal for yoga
  * is 40min 4 days a week." The time goal is implied: minutes × days.
- * Met goals close their ring on the Goals circle, and the reward shows the next
- * time the app opens, never at the end of a practice: "i don't want to
- * interupt the practice with gamification."
+ * Rings fill as the week goes (half a ring at 2 of 4 days). Met goals close
+ * their ring on the Goals circle, and the reward shows the next time the app
+ * opens, never at the end of a practice, once per goal per week: "i don't want
+ * to interupt the practice with gamification." Canon 17.
  */
 import type { PracticeKind } from "./practice-log";
 
 export interface PracticeGoal {
   /** Minutes a practice day. 0 = no goal for this tab. */
   minPerDay: number;
-  /** Practice days out of the last 7 (rolling, not a calendar week), 1–7. */
+  /** Practice days in the week, Monday to Sunday, 1–7. */
   daysPerWeek: number;
 }
 
@@ -38,8 +43,19 @@ export const GOAL_KINDS: PracticeKind[] = ["yoga", "breath", "meditation"];
 export const MAX_GOAL_MIN = 4 * 60;
 export const MIN_GOAL_DAYS = 1;
 export const MAX_GOAL_DAYS = 7;
-/** Goals are measured over the last 7 days, today included. */
-export const GOAL_SPAN_DAYS = 7;
+/** The Monday that starts `today`'s goal week, as a local date ("YYYY-MM-DD"). */
+export function goalWeekStart(today: string): string {
+  const [y, m, d] = today.split("-").map(Number);
+  const monday = new Date(y, m - 1, d - goalWeekSpan(today) + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${monday.getFullYear()}-${pad(monday.getMonth() + 1)}-${pad(monday.getDate())}`;
+}
+
+/** Days of the goal week so far, today included: 1 on a Monday, 7 on a Sunday. */
+export function goalWeekSpan(today: string): number {
+  const [y, m, d] = today.split("-").map(Number);
+  return ((new Date(y, m - 1, d).getDay() + 6) % 7) + 1;
+}
 
 export const DEFAULT_PRACTICE_GOALS: PracticeGoals = {
   yoga: { minPerDay: 40, daysPerWeek: 4 },
@@ -65,12 +81,12 @@ export function parsePracticeGoals(raw: unknown): PracticeGoals {
   return out;
 }
 
-/** The implied time goal for the last 7 days, in seconds: minutes × days. 0 = no goal. */
+/** The implied time goal for the week, in seconds: minutes × days. 0 = no goal. */
 export function goalSec(goal: PracticeGoal): number {
   return goal.minPerDay * 60 * goal.daysPerWeek;
 }
 
-/** What was done in the last 7 days, for one tab. */
+/** What was done this week, for one tab. */
 export interface GoalDone {
   days: number;
   totalSec: number;
@@ -103,16 +119,23 @@ export function metKinds(goals: PracticeGoals, done: Record<PracticeKind, GoalDo
 }
 
 /**
- * Goals to celebrate on this app open: met now, and not met when the app last
- * looked. A goal that lapses and is met again is celebrated again.
+ * Goals to celebrate on this app open: met now, and not yet celebrated this
+ * week. Within a week a goal only fills, so each goal blooms once a week.
  */
 export function newlyMet(met: readonly PracticeKind[], seen: readonly PracticeKind[]): PracticeKind[] {
   return met.filter((k) => !seen.includes(k));
 }
 
-/** The stored "met when last looked" list, or empty when missing or unreadable. */
-export function parseSeenMet(raw: unknown): PracticeKind[] {
-  return Array.isArray(raw) ? GOAL_KINDS.filter((k) => raw.includes(k)) : [];
+/**
+ * The stored "already celebrated" list for `week` (its Monday), or empty when
+ * missing, unreadable, or from an earlier week: a new week celebrates afresh.
+ */
+export function parseSeenMet(raw: unknown, week: string): PracticeKind[] {
+  if (!raw || typeof raw !== "object") return [];
+  const r = raw as { week?: unknown; kinds?: unknown };
+  if (r.week !== week || !Array.isArray(r.kinds)) return [];
+  const kinds = r.kinds;
+  return GOAL_KINDS.filter((k) => kinds.includes(k));
 }
 
 /** Minutes as "HH:MM", e.g. 80 → "01:20". */

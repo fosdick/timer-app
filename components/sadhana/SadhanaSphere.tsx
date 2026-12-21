@@ -88,7 +88,7 @@ interface Touch {
 export interface GoalsOrb {
   /** Days practised (any tab) within the frequency window: sizes the circle. */
   days: number;
-  /** One ring per tab (yoga, pranayama, meditation), last 7 days. */
+  /** One ring per tab (yoga, pranayama, meditation), this week. */
   rings: readonly Ring[];
   onOpen: () => void;
 }

@@ -49,9 +49,11 @@ Jarvis took all the suggestions ("all your suggestions are good, go with them"):
 5. **Lotus bloom:** on the next open after a goal is met, never during practice; once per goal
    per week.
 6. **Practice history charts and circle sizes:** unchanged; they keep their own "Practice
-   frequency over" window. Only goals move to the calendar week.
+   frequency over" window. Only goals move to the calendar week. The per-tab goal bars in
+   Practice history and the Goals dialog are goal measures, so they move with the goals
+   ("This week").
 7. **Sunday night:** the rings simply empty. No "last week" summary for now.
 
 ## Status
 
-Decided, not yet a build go.
+Built on `dev-weekly-goals` (2026-12-20). Canon 16 and 17.

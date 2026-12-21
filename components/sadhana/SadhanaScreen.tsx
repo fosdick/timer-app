@@ -11,7 +11,7 @@
  * own is the next step.
  *
  * Goals is always there too, as a circle (or the first row of the list): it
- * opens the Goals dialog, the goals and the last 7 days against them.
+ * opens the Goals dialog, the goals and this week against them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -23,7 +23,7 @@ import {
   totalsByKind,
   type KindTotal,
 } from "@/assets/data/practice-log";
-import { GOAL_SPAN_DAYS, goalProgress } from "@/assets/data/practice-goals";
+import { goalProgress, goalWeekSpan } from "@/assets/data/practice-goals";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { SadhanaSphere } from "./SadhanaSphere";
 import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
@@ -47,7 +47,7 @@ export default function SadhanaScreen() {
   const [practiceDays, setPracticeDays] = useState(0);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const openGoals = useCallback(() => setGoalsOpen(true), []);
-  // One ring per tab, last 7 days; recomputed when a goal is edited in the dialog.
+  // One ring per tab, this week (Monday to Sunday); recomputed when a goal is edited in the dialog.
   const rings = useMemo(
     () => lastWeek.map((t) => ({ kind: t.kind, ...goalProgress(practiceGoals[t.kind], t) })),
     [lastWeek, practiceGoals],
@@ -63,7 +63,7 @@ export default function SadhanaScreen() {
       const today = localDateOf(new Date());
       setDays(practiceDaysByCard(log, today, span));
       setPracticeDays(recentSummary(log, today, span).days);
-      setLastWeek(totalsByKind(log, today, GOAL_SPAN_DAYS));
+      setLastWeek(totalsByKind(log, today, goalWeekSpan(today)));
     });
   }, [span]);
   useFocusEffect(
@@ -112,13 +112,13 @@ export default function SadhanaScreen() {
           testID="sadhana-goals"
           accessibilityRole="button"
           accessibilityLabel="Goals"
-          accessibilityHint="Opens your goals and the last 7 days"
+          accessibilityHint="Opens your goals and this week"
           onPress={openGoals}
           style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
         >
           <View style={styles.cardText}>
             <Text style={styles.name}>Goals</Text>
-            <Text style={styles.detail}>Your goals and the last 7 days</Text>
+            <Text style={styles.detail}>Your goals and this week</Text>
           </View>
           <Text style={styles.begin}>Open</Text>
         </Pressable>

@@ -235,6 +235,29 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   the starters' names and pace links) + manifest for the launch in `components/yoga-view.tsx`
   (`getPaceById(paces, card.yoga.paceId)`).
 
+### 16. Goals run Monday to Sunday and start over at the end of Sunday
+- Goals (minutes a day, days a week, per tab) are measured over the calendar week, Monday 00:00
+  to Sunday 23:59 in local time, NOT the last 7 days. The rings fill as the week goes and empty
+  when it starts over. A goal is met by enough days OR enough time (minutes × days).
+- Goals are the beginner measure; Abhyasa and My Sadhana carry the daily practice
+  (`docs/ideas/`).
+- Provenance: user, 2026-12-20: "it works like a weekly goal that starts over end of sunday";
+  "abhyasa answers the last 7 days issue. emaphsis shifts to abhyasa and sadhana. weekly goals
+  is more of a beginner feature." This reverses the rolling 7 days of 2026-12-17. Ratified at
+  the go: "Go, both canon".
+- Guard: **contract test** (`assets/data/__tests__/practice-goals.test.ts`: "the goal week",
+  `goalWeekSpan` / `goalWeekStart`).
+
+### 17. A met goal's reward shows on the next app open, never during a practice
+- The lotus bloom for a met goal shows the next time the app opens (a launch or a return from
+  the background), never at the end of a practice. Once per goal per week.
+- Provenance: user, 2026-12-17: "the reward can show next time the app opens. i don't want to
+  interupt the practice with gamification." Once a week: user, 2026-12-20. Ratified at the go:
+  "Go, both canon".
+- Guard: **contract test** (`assets/data/__tests__/practice-goals.test.ts`: "the reward on the
+  next app open", `newlyMet` / `parseSeenMet` by week) + manifest for the open-only check in
+  `components/sadhana/GoalsReward.tsx`.
+
 ## Nominees — observed by Claude, NOT yet ratified
 
 Promote with the user's words, or strike.

@@ -3,6 +3,8 @@ import {
   formatGoalHHMM,
   goalProgress,
   goalSec,
+  goalWeekSpan,
+  goalWeekStart,
   MAX_GOAL_MIN,
   metKinds,
   newlyMet,
@@ -45,7 +47,26 @@ describe("practice goals", () => {
   });
 });
 
-describe("meeting a goal: either test, last 7 days", () => {
+// Canon 16: goals run Monday to Sunday and start over at the end of Sunday.
+describe("the goal week: Monday to Sunday, local time", () => {
+  it("counts the days so far, today included", () => {
+    expect(goalWeekSpan("2026-12-14")).toBe(1); // Monday
+    expect(goalWeekSpan("2026-12-17")).toBe(4); // Thursday
+    expect(goalWeekSpan("2026-12-20")).toBe(7); // Sunday
+  });
+
+  it("starts over on Monday", () => {
+    expect(goalWeekStart("2026-12-20")).toBe("2026-12-14"); // Sunday: still last week
+    expect(goalWeekStart("2026-12-21")).toBe("2026-12-21"); // Monday: a new week
+  });
+
+  it("crosses months and years", () => {
+    expect(goalWeekStart("2027-01-01")).toBe("2026-12-28"); // a Friday
+    expect(goalWeekSpan("2027-01-01")).toBe(5);
+  });
+});
+
+describe("meeting a goal: either test, this week", () => {
   it("is met by any amount on enough days", () => {
     expect(goalProgress(yoga, { days: 4, totalSec: 4 * 60 }).met).toBe(true);
   });
@@ -85,19 +106,26 @@ describe("meeting a goal: either test, last 7 days", () => {
   });
 });
 
+// Canon 17: the reward shows on the next open, never during practice, once per
+// goal per week.
 describe("the reward on the next app open", () => {
-  it("celebrates goals met since the app last looked", () => {
+  it("celebrates goals met and not yet celebrated this week", () => {
     expect(newlyMet(["yoga", "breath"], ["breath"])).toEqual(["yoga"]);
     expect(newlyMet(["yoga"], ["yoga"])).toEqual([]);
   });
 
-  it("celebrates again after a goal lapses and is met again", () => {
-    // Last look: nothing met (yoga had lapsed). Now met again.
-    expect(newlyMet(["yoga"], [])).toEqual(["yoga"]);
+  it("remembers this week's celebrations, and forgets them in a new week", () => {
+    const stored = { week: "2026-12-14", kinds: ["yoga"] };
+    expect(parseSeenMet(stored, "2026-12-14")).toEqual(["yoga"]);
+    expect(parseSeenMet(stored, "2026-12-21")).toEqual([]);
   });
 
   it("reads the stored list safely", () => {
-    expect(parseSeenMet(undefined)).toEqual([]);
-    expect(parseSeenMet(["meditation", "junk", "yoga"])).toEqual(["yoga", "meditation"]);
+    expect(parseSeenMet(undefined, "2026-12-14")).toEqual([]);
+    expect(parseSeenMet(["yoga"], "2026-12-14")).toEqual([]); // the old rolling-window shape
+    expect(parseSeenMet({ week: "2026-12-14", kinds: ["meditation", "junk", "yoga"] }, "2026-12-14")).toEqual([
+      "yoga",
+      "meditation",
+    ]);
   });
 });

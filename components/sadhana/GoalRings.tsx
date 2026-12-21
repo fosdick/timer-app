@@ -14,7 +14,7 @@ export interface Ring {
 
 /**
  * The Goals circle's rings, outermost first (yoga, pranayama, meditation):
- * each in its discipline's colour, fills toward its goal over the last 7 days
+ * each in its discipline's colour, fills toward its goal over the week (Monday to Sunday)
  * and, once met, closes with a soft glow. "Closing the circle" (user,
  * 2026-12-17).
  */

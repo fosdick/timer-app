@@ -14,7 +14,7 @@ import {
   totalsByKind,
   type KindTotal,
 } from "@/assets/data/practice-log";
-import { GOAL_SPAN_DAYS, goalProgress, goalSec, type PracticeGoals } from "@/assets/data/practice-goals";
+import { goalProgress, goalSec, goalWeekSpan, type PracticeGoals } from "@/assets/data/practice-goals";
 import { deletePracticeSession, loadPracticeLog } from "@/assets/utils/use-session-log";
 import { useAccent, useAppColors, useUserPreferences } from "@/components/user-preferences-context";
 import { useBreathTheme } from "@/components/breath/breath-theme";
@@ -25,7 +25,7 @@ const PAGE = 30;
 /**
  * Practice history: a list of logged sessions, newest first and
  * grouped by day, under a one-line summary over the frequency window chosen
- * above it (default 14 days) and a bar per tab over the last 7 days, the span
+ * above it (default 14 days) and a bar per tab over this week (Monday to Sunday), the span
  * the goals use. Reloads each time the screen comes into focus, so a session
  * just finished shows up. Swipe a row left for Delete, as on the Paces list
  * (Jarvis, 2026-12-18: "swipe it left with the delete button like the apple
@@ -52,8 +52,8 @@ export function PracticeHistory() {
   const today = localDateOf(new Date());
   const days = useMemo(() => historyByDay(log, today, limit), [log, today, limit]);
   const summary = useMemo(() => recentSummary(log, today, span), [log, today, span]);
-  // The bars are always the last 7 days, the span the goals are measured over.
-  const byKind = useMemo(() => totalsByKind(log, today, GOAL_SPAN_DAYS), [log, today]);
+  // The goal bars cover this week, Monday to Sunday, the span goals are measured over.
+  const byKind = useMemo(() => totalsByKind(log, today, goalWeekSpan(today)), [log, today]);
   const total = log.sessions.length;
   const remove = (id: string) => {
     deletePracticeSession(id)
@@ -148,7 +148,7 @@ export function PracticeHistory() {
 }
 
 /**
- * One row per tab, always over the last 7 days: its name, a bar for the time
+ * One row per tab, over this week (Monday to Sunday): its name, a bar for the time
  * practised, and the sessions and time written out, so the numbers never depend
  * on reading the bar. Each bar is in its discipline's colour (the same as its
  * ring on Sadhana), with a dot of it beside the name. The tab's implied time
@@ -169,8 +169,8 @@ export function KindBars({ totals, goals }: { totals: KindTotal[]; goals: Practi
         const met = goalProgress(goals[t.kind], t).met;
         const done =
           t.sessions === 0
-            ? "None in the last 7 days"
-            : `${formatDuration(t.totalSec)} in the last 7 days · ${t.sessions} ${t.sessions === 1 ? "session" : "sessions"}`;
+            ? "None this week"
+            : `${formatDuration(t.totalSec)} this week · ${t.sessions} ${t.sessions === 1 ? "session" : "sessions"}`;
         const goalLine = target(t) > 0 ? `Goal ${formatDuration(target(t))}${met ? " · ✓ Met" : ""}` : "";
         return (
           <View

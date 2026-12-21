@@ -18,7 +18,7 @@ import { useBreathTheme } from "@/components/breath/breath-theme";
 
 /**
  * Goals, one row per tab: minutes a day (HH:MM, tap to pick) and days a week
- * (− N +), measured over the last 7 days, rolling. Sits right above Practice history, whose bars draw them
+ * (− N +), measured over the week, Monday to Sunday. Sits right above Practice history, whose bars draw them
  * as a marker, and in the Goals dialog on Sadhana (`compact`: less margin).
  */
 export function PracticeGoals({ compact = false }: { compact?: boolean }) {

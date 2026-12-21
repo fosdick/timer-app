@@ -49,7 +49,8 @@ type storageData = {
   /** Per-pattern downbeat-snap enablement, keyed by pattern id. */
   downbeatByPattern?: Record<string, boolean>;
   /** Goals met when the app last looked (components/sadhana/GoalsReward.tsx). */
-  goalsSeenMet?: string[];
+  /** Goals already celebrated, and the week (its Monday) they belong to. */
+  goalsSeenMet?: { week: string; kinds: string[] } | string[];
 };
 const storeData = async (key: string, value: Partial<storageData>) => {
   try {

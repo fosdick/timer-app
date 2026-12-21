@@ -1,12 +1,10 @@
 /**
  * The Goals dialog, opened from the Goals circle on Sadhana: the goals
- * themselves (editable, the same rows as User Preferences) and how the last
- * 7 days measure up against them.
+ * themselves (editable, the same rows as User Preferences) and how this week
+ * measures up against them.
  *
- * Always the last 7 days, never a calendar week. User's words (2026-12-17):
- * "I don't want goals to track as weekly, it should just be the last 7 days.
- * ... it's a bit of a cop-out to hit a weekly goal on thursday and not start
- * again till monday, espeically when sadhana is daily".
+ * The calendar week, Monday to Sunday, starting over at the end of Sunday
+ * (canon 16; the why is in assets/data/practice-goals.ts).
  *
  * With DEV_TOOLS on, a "Clear history (dev)" button empties the practice log so
  * testing starts from a known state, with an Undo toast for a few seconds.
@@ -15,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { emptyLog, localDateOf, totalsByKind, type PracticeLog } from "@/assets/data/practice-log";
-import { GOAL_SPAN_DAYS } from "@/assets/data/practice-goals";
+import { goalWeekSpan } from "@/assets/data/practice-goals";
 import { clearPracticeLog, loadPracticeLog, restorePracticeLog } from "@/assets/utils/use-session-log";
 import { DEV_TOOLS } from "@/constants/dev-tools";
 import { PracticeGoals } from "@/components/practice-goals";
@@ -77,7 +75,7 @@ export function GoalsDialog({ visible, onClose }: { visible: boolean; onClose: (
   };
 
   const today = localDateOf(new Date());
-  const totals = useMemo(() => totalsByKind(log, today, GOAL_SPAN_DAYS), [log, today]);
+  const totals = useMemo(() => totalsByKind(log, today, goalWeekSpan(today)), [log, today]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -91,7 +89,7 @@ export function GoalsDialog({ visible, onClose }: { visible: boolean; onClose: (
         <View testID="goals-dialog" style={[styles.card, { backgroundColor: bt.bg, borderColor: accent.mid }]}>
           <ScrollView contentContainerStyle={styles.content} bounces={false}>
             <PracticeGoals compact />
-            <Text style={[styles.title, { color: accent.muted }]}>Last {GOAL_SPAN_DAYS} days</Text>
+            <Text style={[styles.title, { color: accent.muted }]}>This week</Text>
             <View style={styles.bars}>
               <KindBars totals={totals} goals={goals} />
             </View>
