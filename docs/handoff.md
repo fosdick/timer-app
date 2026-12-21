@@ -4,16 +4,14 @@ The "mark it" file. **Read this first** at the start of a session; **rewrite it*
 one (see the ritual in `CLAUDE.md`). It holds what is perishable: branch state, what is on the
 phone, open threads. Lasting knowledge goes in the other docs; ideas go in [ideas/](ideas/).
 
-Last updated: 2026-12-21.
+Last updated: 2026-12-21 (closed: My Sadhana reorder).
 
 ## On Jarvis's phone
 
-The build from `dev-my-sadhana` (5bace27), installed 2026-12-20 late evening (My Sadhana
-sticks to the centre on a tap, double-tap opens, hold and drag out releases; gold gradient,
-lettered rim circles, near circles pass over it; practice circles in discipline colours): everything in the stack below,
-through idle drift at 15 fps, settle, weekly goals, Abhyasa and My Sadhana. DEV_TOOLS is on
-(the dev Clear history button), as in the build before. Jarvis to feel the settle, the Abhyasa
-colours and the long-press onto My Sadhana in a real morning.
+The build from `dev-my-sadhana-reorder` (141ff6f), installed and opened 2026-12-21: everything
+in the stack below, ending with My Sadhana's drag-to-reorder (the ≡ grip on each row). DEV_TOOLS
+is on (the dev Clear history button). The reorder has not been tried on screen yet (the
+simulator's drifting sphere caught the taps); Jarvis tries it first on the phone.
 
 ## Branch stack
 
@@ -21,7 +19,8 @@ Nothing is merged to `main` since v1.3.0 (`main` = 62dcc0d, 2026-12-14). Each br
 the one above it, one concern per branch, no PRs.
 
 All `dev-*` branches are pushed to `origin` (github.com/fosdick/timer-app) as of 2026-12-20,
-with upstream tracking set; only `eval-1.3.0` stays local.
+with upstream tracking set, except `dev-my-sadhana-reorder` (local, Jarvis's call); `eval-1.3.0`
+stays local.
 
 | Branch | What it holds |
 |---|---|
@@ -57,19 +56,26 @@ Further down the stack:
 | `dev-weekly-goals` | Goals Monday–Sunday, bloom once per goal per week (canon 16, 17); the three idea notes |
 | `dev-abhyasa` | Abhyasa circle + summary (canon 18); `npm run seed:dev` (simulator only, never bundled) |
 | `dev-my-sadhana` | My Sadhana circle: long-press a circle onto it to build the list; a checklist at the centre |
+| `dev-my-sadhana-reorder` | Drag a row's grip (≡) to set the list's order; VoiceOver Move up/down (canon 19 amended) |
 
 Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 `dev-goals-reward`): the App Store screenshot pipeline, one Meditation shot proven 2026-12-17.
 
 ## Open threads
 
+- **Next thread (Jarvis, 2026-12-21):** back to the SVG lab to build some yoga flows, so a few
+  different flows can go into My Sadhana. Start it as a new session.
+- **This thread is closed:** session-log background fix, history delete, dev clear, My Sadhana
+  reorder. Jarvis is practising on a cleared log; "pull the phone data" in a few days checks
+  Yoga time against holds.
+
 - **2026-12-20 stack, on the phone since 2026-12-20 evening:** idle fps, labels, settle,
   weekly goals, Abhyasa, My Sadhana. Jarvis to feel the settle, the Abhyasa colours and the
   long-press to add.
 - **Abhyasa canon:** ratified as canon 18 (2026-12-20).
 - **My Sadhana** ([ideas/my-sadhana.md](ideas/my-sadhana.md)): v1 built (checklist, the list
-  stays, ticks clear at midnight). Canon 19 (ratified 2026-12-20). v2 candidates: play the list
-  straight through; reorder. A circle far back on the sphere can't be tapped (by design), so
+  stays, ticks clear at midnight). Canon 19 (ratified 2026-12-20). Reorder built and ratified
+  2026-12-21. v2 candidate: play the list straight through. A circle far back on the sphere can't be tapped (by design), so
   finding My Sadhana can take a turn of the globe.
 - Dev seed on the simulator: `npm run seed:dev -- <full|half|steady|holiday|beginner|week|clear>`,
   `-- --restore` for the real log. The simulator's "goals celebrated this week" record holds
@@ -98,7 +104,8 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
   N days OR minutes × days. The reward shows on the next app open, never at practice end,
   once per goal per week (canon 16, 17).
 - My Sadhana v1 (2026-12-20): "checklist for v1, list stays until i change it." A stopped
-  practice ticks at once, though it is logged only when it closes.
+  practice ticks at once, though it is logged only when it closes. Its order is the user's:
+  "it's nice as a part of setting up the intention, building the flow in order" (2026-12-21).
 - Abhyasa = practice days in the last 180 ÷ 180 (option B), 5 min any tab makes a day; dull
   green → deep purple, fixed colours.
 - Stop pauses on Pranayama and Meditation; the button always reads Start, never "Resume".
