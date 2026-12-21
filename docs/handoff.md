@@ -8,7 +8,8 @@ Last updated: 2026-12-20.
 
 ## On Jarvis's phone
 
-The build from `dev-my-sadhana` (e2eb12e), installed 2026-12-20: everything in the stack below,
+The build from `dev-my-sadhana` (3c2e682), installed 2026-12-20 late evening (My Sadhana
+sticks to the centre on a tap, double-tap opens, hold and drag out releases): everything in the stack below,
 through idle drift at 15 fps, settle, weekly goals, Abhyasa and My Sadhana. DEV_TOOLS is on
 (the dev Clear history button), as in the build before. Jarvis to feel the settle, the Abhyasa
 colours and the long-press onto My Sadhana in a real morning.
