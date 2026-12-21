@@ -4,7 +4,7 @@ The "mark it" file. **Read this first** at the start of a session; **rewrite it*
 one (see the ritual in `CLAUDE.md`). It holds what is perishable: branch state, what is on the
 phone, open threads. Lasting knowledge goes in the other docs; ideas go in [ideas/](ideas/).
 
-Last updated: 2026-12-18.
+Last updated: 2026-12-20.
 
 ## On Jarvis's phone
 
@@ -48,11 +48,24 @@ Pushed to `origin` (github.com/fosdick/timer-app):
 | `dev-session-background` | Putting the app away pauses the session log |
 | `dev-history-delete` | Swipe a Practice history row left to delete it |
 | `dev-history-clear` | DEV ONLY: Clear history in the Goals dialog, Undo toast; `DEV_TOOLS` must be off for release |
+| `dev-sphere-idle-fps` | Sadhana idle drift at 15 fps; labels scale with their circle (idle CPU 77–93% → 2–17% on the simulator) |
+| `dev-sphere-settle` | Drift 1 min, then settle on the most-practised card (canon 9 amended); ~1% CPU once settled |
+| `dev-weekly-goals` | Goals Monday–Sunday, bloom once per goal per week (canon 16, 17); the three idea notes |
+| `dev-abhyasa` | Abhyasa circle + summary; `npm run seed:dev` (simulator only, never bundled) |
 
 Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 `dev-goals-reward`): the App Store screenshot pipeline, one Meditation shot proven 2026-12-17.
 
 ## Open threads
+
+- **2026-12-20 stack, simulator-tested only, not on the phone:** idle fps, labels, settle,
+  weekly goals, Abhyasa. Jarvis to feel the settle and Abhyasa colours.
+- **Abhyasa canon:** nominated, awaiting Jarvis's ratification.
+- **My Sadhana** ([ideas/my-sadhana.md](ideas/my-sadhana.md)): Claude's suggested answers are in
+  the note, for Jarvis to take or change before any build.
+- Dev seed on the simulator: `npm run seed:dev -- <full|half|steady|holiday|beginner|week|clear>`,
+  `-- --restore` for the real log. The simulator's "goals celebrated this week" record holds
+  all three from seeding, so no bloom there until Monday.
 
 - **Feature dives from Jarvis's testing on the morning of 2026-12-18**: to capture in
   [ideas/](ideas/), in Jarvis's words first.
@@ -70,9 +83,12 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 
 ## Decisions worth remembering (recent)
 
-- Goals are a rolling last 7 days, never a calendar week. A goal is met by EITHER practising on
-  N days OR total time ≥ minutes × days. The reward shows on the next app open, never at
-  practice end: "i don't want to interupt the practice with gamification".
+- Goals run Monday to Sunday (2026-12-20, reversing the rolling 7 days): "abhyasa answers the
+  last 7 days issue ... weekly goals is more of a beginner feature." A goal is met by EITHER
+  N days OR minutes × days. The reward shows on the next app open, never at practice end,
+  once per goal per week (canon 16, 17).
+- Abhyasa = practice days in the last 180 ÷ 180 (option B), 5 min any tab makes a day; dull
+  green → deep purple, fixed colours.
 - Stop pauses on Pranayama and Meditation; the button always reads Start, never "Resume".
   Yoga's Stop is silent.
 - Time away from the app is never practice. Jarvis ends Yoga by putting the app away, not
