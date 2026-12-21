@@ -45,10 +45,13 @@ import { useFocusEffect } from "expo-router";
 import { PencilSvg } from "@/assets/images/svgx/sadhana-edit";
 import { GoalRings, type Ring } from "./GoalRings";
 import { AbhyasaFill } from "./AbhyasaFill";
+import { MY_SADHANA_INK, MySadhanaFill } from "./MySadhanaFill";
 
 import { type SadhanaCard } from "@/assets/data/sadhana";
 import { ABHYASA_SPAN_DAYS, abhyasaColor } from "@/assets/data/abhyasa";
-import { KIND_LABEL } from "@/assets/data/practice-log";
+import { KIND_LABEL, type PracticeKind } from "@/assets/data/practice-log";
+import { DISCIPLINE_COLORS } from "@/assets/theme/discipline-colors";
+import { over, withAlpha } from "@/assets/theme/accent";
 import {
   baseSize,
   centreSize,
@@ -81,6 +84,8 @@ const DRIFT_FRAME_MS = 1000 / DRIFT_FPS;
 // then scaled with the circle (never above full size). From 77 pt up this
 // matches the old fontSize clamp(size × 0.13, 10, 18); smaller circles, far
 // back on the sphere, now get text below 10 pt instead of a 10 pt floor.
+// The dark ground the practice circles' discipline tint is mixed over.
+const GROUND = "#080B0C";
 const LABEL_FS = 18;
 const LABEL_REF = 138; // pt: the circle size whose label is LABEL_FS
 const DRIFT_MAX_STEP = 0.25; // s: the longest drift step, so a stall never jumps far
@@ -125,8 +130,8 @@ const ABHYASA_ID = "__abhyasa";
 
 /** The My Sadhana circle: your practice list. Not a card. */
 export interface MySadhanaOrb {
-  /** One flag per item in the list: done today. */
-  done: readonly boolean[];
+  /** The list, in order: each item's 2–3 letter tag, its discipline, and whether it is done today. */
+  items: readonly { tag: string; kind: PracticeKind; done: boolean }[];
   onOpen: () => void;
   /** A circle was lifted and let go on My Sadhana. */
   onAdd: (card: SadhanaCard) => void;
@@ -263,12 +268,23 @@ export function SadhanaSphere({
     return L.mineIndex >= 0 ? centreSize(L.bases[L.mineIndex] ?? 0, L.stage) : 0;
   }, []);
   /** The circle under (x, y): pinned My Sadhana first, then the globe without it. */
+  // Circles pass over pinned My Sadhana. A tap (double-tap) or a drop on it
+  // still finds My Sadhana; a long-press or the pencil finds the circle on top.
   const hitAt = useCallback(
-    (x: number, y: number): number | null => {
+    (x: number, y: number, cardFirst = false): number | null => {
       const L = latest.current;
       if (pinned.current && L.mineIndex >= 0) {
-        if (!releasesPin(x, y, L.stage, pinSize())) return L.mineIndex;
         const orbs = layoutOrbs(R.current, L.points, L.bases, L.stage).filter((o) => o.index !== L.mineIndex);
+        if (cardFirst) {
+          // Only circles on the near half are drawn over it.
+          const over = hitTest(
+            orbs.filter((o) => o.depth >= 0.5),
+            x,
+            y,
+          );
+          if (over !== null) return over;
+        }
+        if (!releasesPin(x, y, L.stage, pinSize())) return L.mineIndex;
         return hitTest(orbs, x, y);
       }
       return hitTest(layoutOrbs(R.current, L.points, L.bases, L.stage), x, y);
@@ -449,7 +465,7 @@ export function SadhanaSphere({
             const t = touch.current;
             const { items: its, mine: m, mineIndex: mi } = latest.current;
             if (!t || t.dragging || !m) return;
-            const hit = hitAt(t.x, t.y);
+            const hit = hitAt(t.x, t.y, true);
             focus.current = null;
             if (hit !== null && hit === mi && pinned.current) {
               // Holding pinned My Sadhana: it lifts, to be dragged out and released.
@@ -613,7 +629,7 @@ export function SadhanaSphere({
           // Drawn above the finger, so the circle it points at is not hidden.
           p.x = h.x + g.dx;
           p.y = h.y + g.dy - (p.moved ? PENCIL.lift : 0);
-          p.target = p.moved ? hitAt(p.x, p.y) : null;
+          p.target = p.moved ? hitAt(p.x, p.y, true) : null;
           redraw();
         },
         onPanResponderRelease: () => {
@@ -665,6 +681,7 @@ export function SadhanaSphere({
           x: unpinning ? unpinning.x : stage.cx,
           y: unpinning ? unpinning.y : stage.cy,
           size: centreSize(bases[mineIndex] ?? 0, stage),
+          depth: 1,
           opacity: 1,
           centred: true,
         }
@@ -681,7 +698,13 @@ export function SadhanaSphere({
             Nothing here yet. Use the bookmark at the top of any practice tab to save it as a circle.
           </Text>
         ) : null}
-        {[...orbs, ...(pinOrb ? [pinOrb] : [])].map((o) => {
+        {/* Pinned My Sadhana sits in the middle of the globe: circles on the far
+            half pass behind it, circles on the near half pass over it. */}
+        {[
+          ...orbs.filter((o) => !pinOrb || o.depth < 0.5),
+          ...(pinOrb ? [pinOrb] : []),
+          ...orbs.filter((o) => pinOrb && o.depth >= 0.5),
+        ].map((o) => {
           const it = items[o.index];
           if (!it) return null;
           const card = it.card;
@@ -690,6 +713,7 @@ export function SadhanaSphere({
           // The labels are laid out once, at LABEL_REF, and scaled with the circle:
           // a new fontSize every frame re-lays the text out, and it steps.
           const k = Math.min(1, o.size / LABEL_REF);
+          const kindColor = card ? DISCIPLINE_COLORS[card.tab] : undefined;
           let detail: string;
           if (isTarget) detail = carryNow ? "Let go to add" : card ? "Let go to edit" : "Not editable";
           else if (it.mine && o === pinOrb)
@@ -698,7 +722,7 @@ export function SadhanaSphere({
           else if (it.mine && o.centred) detail = "Tap to keep it here";
           else if (o.centred) detail = "Tap to open";
           else if (it.abhyasa) detail = `${abhyasa?.days ?? 0} of ${ABHYASA_SPAN_DAYS} days`;
-          else if (it.mine) detail = mineDetail(mine?.done ?? []);
+          else if (it.mine) detail = mineDetail(mine?.items.map((x) => x.done) ?? []);
           else detail = `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`;
           return (
             <View
@@ -714,18 +738,31 @@ export function SadhanaSphere({
                   height: o.size,
                   borderRadius: o.size / 2,
                   borderWidth: o.centred || isTarget ? 3 : 2,
-                  borderColor: o.centred || isTarget ? accent.bright : accent.mid,
-                  backgroundColor: it.abhyasa && abhyasa ? abhyasaColor(abhyasa.level) : accent.trackOff,
-                  overflow: it.abhyasa ? "hidden" : undefined,
-                  opacity: isTarget ? 1 : o.opacity,
-                  zIndex: o === pinOrb ? 10 : undefined,
-                  shadowColor: accent.bright,
+                  // Practice circles wear their discipline's colour, as on the goal rings.
+                  borderColor: isTarget ? accent.bright : kindColor ?? (o.centred ? accent.bright : accent.mid),
+                  backgroundColor:
+                    it.abhyasa && abhyasa
+                      ? abhyasaColor(abhyasa.level)
+                      : kindColor
+                        ? over(kindColor, GROUND, o.centred ? 0.24 : 0.16) // solid: circles behind must not show through
+                        : accent.trackOff,
+                  // My Sadhana fades less round the back of the globe, so it is easy to find.
+                  opacity: isTarget ? 1 : it.mine ? Math.max(o.opacity, 0.6) : o.opacity,
+                  shadowColor: kindColor ?? accent.bright,
                   shadowOpacity: o.centred ? 0.45 : isTarget ? 0.6 : 0,
                 },
               ]}
             >
-              {it.abhyasa && abhyasa ? <AbhyasaFill level={abhyasa.level} /> : null}
-              {it.mine && mine ? <RimDots size={o.size} done={mine.done} on={accent.bright} off={accent.mid} /> : null}
+              {it.abhyasa && abhyasa ? (
+                <View style={[StyleSheet.absoluteFill, { borderRadius: o.size / 2, overflow: "hidden" }]}>
+                  <AbhyasaFill level={abhyasa.level} />
+                </View>
+              ) : null}
+              {it.mine ? (
+                <View style={[StyleSheet.absoluteFill, { borderRadius: o.size / 2, overflow: "hidden" }]}>
+                  <MySadhanaFill />
+                </View>
+              ) : null}
               {!card && !it.abhyasa && !it.mine && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
               <View
                 style={[
@@ -739,7 +776,7 @@ export function SadhanaSphere({
               >
                 {o.size > 50 ? (
                   <Text
-                    style={[styles.name, { fontSize: LABEL_FS, color: c.headerLiteShade }]}
+                    style={[styles.name, { fontSize: LABEL_FS, color: it.mine ? MY_SADHANA_INK : c.headerLiteShade }]}
                     // One word gets one line, so it shrinks to fit instead of
                     // breaking mid-word ("Vinyas / a"); several words may wrap.
                     numberOfLines={/\s/.test(it.name.trim()) ? 2 : 1}
@@ -755,7 +792,13 @@ export function SadhanaSphere({
                       styles.detail,
                       {
                         fontSize: LABEL_FS * 0.7,
-                        color: o.centred ? accent.bright : it.abhyasa ? c.headerLiteShade : bt.muted,
+                        color: it.mine
+                          ? MY_SADHANA_INK
+                          : o.centred
+                            ? accent.bright
+                            : it.abhyasa
+                              ? c.headerLiteShade
+                              : bt.muted,
                       },
                     ]}
                     numberOfLines={1}
@@ -764,6 +807,7 @@ export function SadhanaSphere({
                   </Text>
                 ) : null}
               </View>
+              {it.mine && mine ? <RimTags size={o.size} items={mine.items} ink={MY_SADHANA_INK} /> : null}
             </View>
           );
         })}
@@ -783,9 +827,9 @@ export function SadhanaSphere({
               height: LIFT_SIZE,
               borderRadius: LIFT_SIZE / 2,
               borderWidth: 2,
-              borderColor: accent.bright,
-              backgroundColor: accent.trackOff,
-              shadowColor: accent.bright,
+              borderColor: DISCIPLINE_COLORS[carryNow.card.tab],
+              backgroundColor: withAlpha(DISCIPLINE_COLORS[carryNow.card.tab], 0.3),
+              shadowColor: DISCIPLINE_COLORS[carryNow.card.tab],
               shadowOpacity: 0.6,
               zIndex: 30,
             },
@@ -859,15 +903,32 @@ function mineDetail(done: readonly boolean[]): string {
   return n === done.length ? "All done today" : `${n} of ${done.length} done`;
 }
 
-/** My Sadhana's dots: one per item around the rim, clockwise from the top, filled when done today. */
-function RimDots({ size, done, on, off }: { size: number; done: readonly boolean[]; on: string; off: string }) {
-  if (done.length === 0) return null;
-  const d = Math.max(4, size * 0.075);
-  const r = size / 2 - d * 0.9;
+/**
+ * My Sadhana's contents: one small circle per item around the rim, clockwise
+ * from the top, with its 2–3 letter tag in its discipline's colour; filled
+ * once done today. Big enough to read on the circle at the centre; far back
+ * on the sphere, where the circle is small, they are plain dots.
+ */
+function RimTags({
+  size,
+  items,
+  ink,
+}: {
+  size: number;
+  items: readonly { tag: string; kind: PracticeKind; done: boolean }[];
+  ink: string;
+}) {
+  if (items.length === 0) return null;
+  // As big as fits: a seventh of the circle, but never so big that they overlap.
+  const around = Math.PI * (size - size * 0.16);
+  const d = Math.max(5, Math.min(size * 0.15, (around / items.length) * 0.86));
+  const r = size / 2 - d * 0.7;
+  const lettered = d >= 18;
   return (
     <>
-      {done.map((isDone, i) => {
-        const a = (i / done.length) * Math.PI * 2 - Math.PI / 2;
+      {items.map((x, i) => {
+        const a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
+        const color = DISCIPLINE_COLORS[x.kind];
         return (
           <View
             key={i}
@@ -878,11 +939,24 @@ function RimDots({ size, done, on, off }: { size: number; done: readonly boolean
               width: d,
               height: d,
               borderRadius: d / 2,
-              borderWidth: 1,
-              borderColor: isDone ? on : off,
-              backgroundColor: isDone ? on : "transparent",
+              borderWidth: Math.max(1, d * 0.06),
+              borderColor: color,
+              backgroundColor: x.done ? color : withAlpha(ink, 0.88),
+              alignItems: "center",
+              justifyContent: "center",
             }}
-          />
+          >
+            {lettered ? (
+              <Text
+                style={{ color: x.done ? ink : color, fontSize: d * 0.36, fontWeight: "700" }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {x.tag}
+              </Text>
+            ) : null}
+          </View>
         );
       })}
     </>

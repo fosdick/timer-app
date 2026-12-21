@@ -123,6 +123,26 @@ v2 candidates: play the list straight through; reorder.
 Built the same evening on `dev-my-sadhana` and simulator-tested: tap to pin, the sphere turns
 behind it, long-press and drop in while pinned, double-tap opens, hold and drag out releases.
 
+## Enhancements (2026-12-20, late)
+
+> when the my sadhana circle is stuck to the center have the other circles pass over so they
+> are visible. For the circles inside my sadhana, make then large enough for 2 or 3 letter
+> abrevation so the user knows what's in the my sadhana. give the my sadhana circle a gradient
+> fill. so it's easy to find. also let's color code the 3 types of practice circles to match
+> the goals rings.
+
+- Pinned My Sadhana sits mid-globe: circles on the near half pass over it, the far half behind.
+  A long-press on a circle passing over it lifts that circle (to drop in); a tap or double-tap
+  still reaches My Sadhana.
+- Rim circles carry a 2–3 letter tag (Nadi Shodhana → NS, Vagus Tone Reset → VTR, Hatha → Hat),
+  ringed in the item's discipline colour, filled when done today; plain dots when the circle is
+  small, far back on the sphere.
+- Gold radial gradient fill (gold because every other colour on the sphere already means
+  something), dark text on it; it fades less round the back of the sphere.
+- Practice circles: discipline-colour border and a solid tint of it; the list's ticks match.
+
+Nominated for canon (amendment to 19, plus discipline colours on the sphere); not yet ratified.
+
 ## Status
 
 Built for v1. Canon 19, ratified 2026-12-20.

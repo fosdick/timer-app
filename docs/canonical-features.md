@@ -294,6 +294,20 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
 
 Promote with the user's words, or strike.
 
+- **My Sadhana is easy to find and shows what's in it** (amendment to 19). A gold gradient fill;
+  one small lettered circle per item round its rim (2–3 letters: initials, or the first three
+  letters of a one-word name), in the item's discipline colour, filled once done today. While it
+  is pinned, circles on the near half of the sphere pass over it, those on the far half behind.
+  (Provenance: user, 2026-12-20: "when the my sadhana circle is stuck to the center have the
+  other circles pass over so they are visible. For the circles inside my sadhana, make then
+  large enough for 2 or 3 letter abrevation so the user knows what's in the my sadhana. give
+  the my sadhana circle a gradient fill. so it's easy to find.") Guard: `abbreviate` in the
+  my-sadhana contract test + manifest.
+- **Practice circles wear their discipline's colour** on the sphere, matching the goal rings
+  (orange yoga, aqua pranayama, blue meditation; `assets/theme/discipline-colors.ts`), and so do
+  the ticks in the My Sadhana list. (Provenance: user, 2026-12-20: "let's color code the 3 types
+  of practice circles to match the goals rings.") Guard: manifest.
+
 - **App Support stays reachable** — it's an Apple App Store requirement. Lives on the App Settings
   page (header user menu → App Settings), alongside the promo code and purchases. Never remove it.
   (Provenance: user, 2026-06-20 — "app support is a requirement for Apple app store, can not lose

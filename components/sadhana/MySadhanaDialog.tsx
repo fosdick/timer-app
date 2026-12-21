@@ -25,6 +25,7 @@ import {
 } from "react-native";
 
 import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
+import { DISCIPLINE_COLORS } from "@/assets/theme/discipline-colors";
 import { useAccent, useAppColors } from "@/components/user-preferences-context";
 import { useBreathTheme } from "@/components/breath/breath-theme";
 
@@ -201,8 +202,8 @@ function Row({
           style={[
             styles.tick,
             row.done
-              ? { backgroundColor: accent.bright, borderColor: accent.bright }
-              : { backgroundColor: "transparent", borderColor: bt.muted },
+              ? { backgroundColor: DISCIPLINE_COLORS[row.card.tab], borderColor: DISCIPLINE_COLORS[row.card.tab] }
+              : { backgroundColor: "transparent", borderColor: DISCIPLINE_COLORS[row.card.tab] },
           ]}
         >
           {row.done ? <Text style={[styles.tickMark, { color: bt.bg }]}>✓</Text> : null}

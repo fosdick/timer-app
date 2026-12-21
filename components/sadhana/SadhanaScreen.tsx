@@ -32,6 +32,7 @@ import {
 import { goalProgress, goalWeekSpan } from "@/assets/data/practice-goals";
 import { abhyasaSummary, ABHYASA_SPAN_DAYS, type AbhyasaSummary } from "@/assets/data/abhyasa";
 import {
+  abbreviate,
   addToMySadhana,
   emptyMySadhana,
   MAX_MY_SADHANA,
@@ -96,7 +97,14 @@ export default function SadhanaScreen() {
     });
   }, [cards, mine.items, mineDone]);
   const mineAdd = mine.add;
-  const mineOrb = useMemo(() => ({ done: mineDone, onOpen: openMine, onAdd: mineAdd }), [mineDone, openMine, mineAdd]);
+  const mineOrb = useMemo(
+    () => ({
+      items: mineRows.map((r) => ({ tag: abbreviate(r.card.name), kind: r.card.tab, done: r.done })),
+      onOpen: openMine,
+      onAdd: mineAdd,
+    }),
+    [mineRows, openMine, mineAdd],
+  );
   const beginFromList = useCallback(
     (card: SadhanaCard) => {
       setMineOpen(false);

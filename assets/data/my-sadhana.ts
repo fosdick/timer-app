@@ -76,3 +76,23 @@ export function mySadhanaDone(items: readonly string[], log: PracticeLog, today:
 export function mySadhanaNext(done: readonly boolean[]): number {
   return done.indexOf(false);
 }
+
+/**
+ * A practice's 2–3 letter tag, for the small circles around My Sadhana's rim
+ * (Jarvis, 2026-12-20: "large enough for 2 or 3 letter abrevation so the user
+ * knows what's in the my sadhana"). Several words: their initials, up to
+ * three (Nadi Shodhana → NS, Vagus Tone Reset → VTR). One word: its first
+ * three letters (Vinyasa → Vin).
+ */
+export function abbreviate(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  if (words.length > 1) {
+    return words
+      .slice(0, 3)
+      .map((w) => w[0].toUpperCase())
+      .join("");
+  }
+  const w = words[0].slice(0, 3);
+  return w[0].toUpperCase() + w.slice(1);
+}

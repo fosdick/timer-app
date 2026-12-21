@@ -1,4 +1,5 @@
 import {
+  abbreviate,
   addToMySadhana,
   emptyMySadhana,
   MAX_MY_SADHANA,
@@ -84,5 +85,16 @@ describe("My Sadhana: the checklist (canon 19: the list stays, the ticks are tod
     expect(mySadhanaNext([true, false, false])).toBe(1);
     expect(mySadhanaNext([true, true])).toBe(-1);
     expect(mySadhanaNext([])).toBe(-1);
+  });
+});
+
+describe("My Sadhana: the tags around its rim", () => {
+  it("uses initials for several words, the first three letters for one", () => {
+    expect(abbreviate("Nadi Shodhana")).toBe("NS");
+    expect(abbreviate("Vagus Tone Reset")).toBe("VTR");
+    expect(abbreviate("Slow morning vinyasa flow")).toBe("SMV");
+    expect(abbreviate("Vinyasa")).toBe("Vin");
+    expect(abbreviate("hatha")).toBe("Hat");
+    expect(abbreviate("  ")).toBe("");
   });
 });
