@@ -62,7 +62,7 @@ describe("My Sadhana: building the list", () => {
   });
 });
 
-describe("My Sadhana: the checklist (canon nominee: the list stays, the ticks are today's)", () => {
+describe("My Sadhana: the checklist (canon 19: the list stays, the ticks are today's)", () => {
   it("ticks an item when a session from its card is logged today", () => {
     const log = logOf(session(TODAY, "hatha"));
     expect(mySadhanaDone(["vinyasa", "hatha"], log, TODAY)).toEqual([false, true]);

@@ -268,18 +268,21 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   have been in use"; "go with B". Ratified 2026-12-20: "Yes, ratify it".
 - Guard: **contract test** (`assets/data/__tests__/abhyasa.test.ts`).
 
+### 19. My Sadhana: a practice list on the sphere, run as a checklist
+- Always on the sphere, beside Goals and Abhyasa; it cannot be renamed or deleted. Long-press a
+  saved circle and let go on My Sadhana to add it (only saved circles; repeats allowed). At the
+  centre it opens a checklist: tap an item to begin it; it ticks once practised today (a
+  stopped practice counts at once). The list stays until you change it (drag a row aside, or
+  Clear list); the ticks clear at midnight.
+- Provenance: user, 2026-12-20: "the user sits down in the morning with the app and makes a bit
+  of a list of what they would like to practice that day"; "it should be limited to existing
+  'book marked' circles"; "checklist for v1, list stays until i change it." Ratified
+  2026-12-20: "Yes, ratify it".
+- Guard: **contract test** (`assets/data/__tests__/my-sadhana.test.ts`).
+
 ## Nominees — observed by Claude, NOT yet ratified
 
 Promote with the user's words, or strike.
-
-- **My Sadhana** (nominated 2026-12-20, at the go): a circle on Sadhana, always there, holding
-  your practice list. Long-press a circle and let go on My Sadhana to add it (repeats allowed);
-  at the centre it opens a checklist: tap an item to begin it, it ticks once practised today
-  (a stopped practice counts at once). The list stays until you change it; the ticks clear at midnight. User's words: "the
-  user sits down in the morning with the app and makes a bit of a list of what they would like
-  to practice that day"; "it should be limited to existing 'book marked' circles"; "checklist
-  for v1, list stays until i change it." Guard: **contract test**
-  (`assets/data/__tests__/my-sadhana.test.ts`).
 
 - **App Support stays reachable** — it's an Apple App Store requirement. Lives on the App Settings
   page (header user menu → App Settings), alongside the promo code and purchases. Never remove it.

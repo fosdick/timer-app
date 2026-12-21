@@ -64,7 +64,7 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
   long-press to add.
 - **Abhyasa canon:** ratified as canon 18 (2026-12-20).
 - **My Sadhana** ([ideas/my-sadhana.md](ideas/my-sadhana.md)): v1 built (checklist, the list
-  stays, ticks clear at midnight). Canon nominee awaiting Jarvis. v2 candidates: play the list
+  stays, ticks clear at midnight). Canon 19 (ratified 2026-12-20). v2 candidates: play the list
   straight through; reorder. A circle far back on the sphere can't be tapped (by design), so
   finding My Sadhana can take a turn of the globe.
 - Dev seed on the simulator: `npm run seed:dev -- <full|half|steady|holiday|beginner|week|clear>`,

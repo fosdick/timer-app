@@ -106,4 +106,4 @@ v2 candidates: play the list straight through; reorder.
 
 ## Status
 
-Built for v1. Canon: nominee, awaiting Jarvis.
+Built for v1. Canon 19, ratified 2026-12-20.
