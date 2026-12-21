@@ -9,4 +9,6 @@ Brainstorm before building: an idea here is not a go.
 
 | Idea | Status |
 |---|---|
-| _(none yet)_ | |
+| [Weekly goals](weekly-goals.md): goals reset at the end of Sunday | Decided, 2026-12-20 |
+| [My Sadhana](my-sadhana.md): drag today's practices into a bucket circle | Idea, 2026-12-20 |
+| [Abhyasa](abhyasa.md): a circle whose colour shows steady daily practice | Idea, 2026-12-20 |
