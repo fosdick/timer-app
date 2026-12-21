@@ -48,8 +48,7 @@ type storageData = {
   autoCorrectExhaleEnd?: boolean;
   /** Per-pattern downbeat-snap enablement, keyed by pattern id. */
   downbeatByPattern?: Record<string, boolean>;
-  /** Goals met when the app last looked (components/sadhana/GoalsReward.tsx). */
-  /** Goals already celebrated, and the week (its Monday) they belong to. */
+  /** Goals already celebrated this week, and the week (its Monday): GoalsReward.tsx. */
   goalsSeenMet?: { week: string; kinds: string[] } | string[];
 };
 const storeData = async (key: string, value: Partial<storageData>) => {

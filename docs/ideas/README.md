@@ -11,4 +11,4 @@ Brainstorm before building: an idea here is not a go.
 |---|---|
 | [Weekly goals](weekly-goals.md): goals reset at the end of Sunday | Built, `dev-weekly-goals` |
 | [My Sadhana](my-sadhana.md): drag today's practices into a bucket circle | Idea, 2026-12-20 |
-| [Abhyasa](abhyasa.md): a circle whose colour shows steady daily practice | Idea, 2026-12-20 |
+| [Abhyasa](abhyasa.md): a circle whose colour shows steady daily practice | Built, `dev-abhyasa` |

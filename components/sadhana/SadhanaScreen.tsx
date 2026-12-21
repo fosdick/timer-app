@@ -11,7 +11,8 @@
  * own is the next step.
  *
  * Goals is always there too, as a circle (or the first row of the list): it
- * opens the Goals dialog, the goals and this week against them.
+ * opens the Goals dialog, the goals and this week against them. So is Abhyasa
+ * (the second): coloured by steady practice, it opens its summary.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -24,6 +25,7 @@ import {
   type KindTotal,
 } from "@/assets/data/practice-log";
 import { goalProgress, goalWeekSpan } from "@/assets/data/practice-goals";
+import { abhyasaSummary, ABHYASA_SPAN_DAYS, type AbhyasaSummary } from "@/assets/data/abhyasa";
 import { loadPracticeLog } from "@/assets/utils/use-session-log";
 import { SadhanaSphere } from "./SadhanaSphere";
 import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
@@ -32,6 +34,7 @@ import { useUserPreferences, useYogaTheme } from "@/components/user-preferences-
 import { useSadhanaLaunch } from "./sadhana-launch";
 import { useEditSadhanaCard, useSadhanaCards } from "./sadhana-cards";
 import { GoalsDialog } from "./GoalsDialog";
+import { AbhyasaDialog } from "./AbhyasaDialog";
 
 export default function SadhanaScreen() {
   const t = useBreathTheme();
@@ -47,6 +50,15 @@ export default function SadhanaScreen() {
   const [practiceDays, setPracticeDays] = useState(0);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const openGoals = useCallback(() => setGoalsOpen(true), []);
+  const [abhyasa, setAbhyasa] = useState<AbhyasaSummary>(() =>
+    abhyasaSummary({ v: 1, sessions: [] }, localDateOf(new Date())),
+  );
+  const [abhyasaOpen, setAbhyasaOpen] = useState(false);
+  const openAbhyasa = useCallback(() => setAbhyasaOpen(true), []);
+  const abhyasaOrb = useMemo(
+    () => ({ level: abhyasa.level, days: abhyasa.days, onOpen: openAbhyasa }),
+    [abhyasa.level, abhyasa.days, openAbhyasa],
+  );
   // One ring per tab, this week (Monday to Sunday); recomputed when a goal is edited in the dialog.
   const rings = useMemo(
     () => lastWeek.map((t) => ({ kind: t.kind, ...goalProgress(practiceGoals[t.kind], t) })),
@@ -64,6 +76,7 @@ export default function SadhanaScreen() {
       setDays(practiceDaysByCard(log, today, span));
       setPracticeDays(recentSummary(log, today, span).days);
       setLastWeek(totalsByKind(log, today, goalWeekSpan(today)));
+      setAbhyasa(abhyasaSummary(log, today));
     });
   }, [span]);
   useFocusEffect(
@@ -79,7 +92,13 @@ export default function SadhanaScreen() {
     setGoalsOpen(false);
     reload();
   }, [reload]);
-  const dialog = <GoalsDialog visible={goalsOpen} onClose={closeGoals} />;
+  const closeAbhyasa = useCallback(() => setAbhyasaOpen(false), []);
+  const dialog = (
+    <>
+      <GoalsDialog visible={goalsOpen} onClose={closeGoals} />
+      <AbhyasaDialog visible={abhyasaOpen} summary={abhyasa} onClose={closeAbhyasa} />
+    </>
+  );
 
   if (!screenReader) {
     return (
@@ -96,6 +115,7 @@ export default function SadhanaScreen() {
             onBegin={launch}
             onEdit={editor.edit}
             goals={goalsOrb}
+            abhyasa={abhyasaOrb}
           />
         ) : null}
         {dialog}
@@ -119,6 +139,22 @@ export default function SadhanaScreen() {
           <View style={styles.cardText}>
             <Text style={styles.name}>Goals</Text>
             <Text style={styles.detail}>Your goals and this week</Text>
+          </View>
+          <Text style={styles.begin}>Open</Text>
+        </Pressable>
+        <Pressable
+          testID="sadhana-abhyasa"
+          accessibilityRole="button"
+          accessibilityLabel="Abhyasa"
+          accessibilityHint="Opens your steady practice summary"
+          onPress={openAbhyasa}
+          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+        >
+          <View style={styles.cardText}>
+            <Text style={styles.name}>Abhyasa</Text>
+            <Text style={styles.detail}>
+              {abhyasa.days} of {ABHYASA_SPAN_DAYS} days practised
+            </Text>
           </View>
           <Text style={styles.begin}>Open</Text>
         </Pressable>

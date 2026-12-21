@@ -14,9 +14,12 @@
  *   Preference, default 14) its card was practised: days, not minutes, so a
  *   6-minute sit and a 40-minute flow weigh the same for showing up.
  *
- * - One circle is not a card: Goals, always there, which opens the Goals
- *   dialog instead of a practice. It cannot be edited; its size is the days
- *   practised at all in the window.
+ * - Two circles are not cards. Goals, always there, opens the Goals dialog
+ *   instead of a practice. Abhyasa, always there, is coloured by steady
+ *   practice (dull green to deep purple, assets/data/abhyasa.ts) and opens its
+ *   summary. Neither can be edited or started; both are sized like Goals, by
+ *   the days practised at all in the window, and the sphere never settles on
+ *   them.
  *
  * The geometry is pure and tested in assets/utils/sphere.ts. The animation
  * loop runs only while the tab is in view and the app is active, and with
@@ -36,8 +39,10 @@ import {
 import { useFocusEffect } from "expo-router";
 import { PencilSvg } from "@/assets/images/svgx/sadhana-edit";
 import { GoalRings, type Ring } from "./GoalRings";
+import { AbhyasaFill } from "./AbhyasaFill";
 
 import { type SadhanaCard } from "@/assets/data/sadhana";
+import { ABHYASA_SPAN_DAYS, abhyasaColor } from "@/assets/data/abhyasa";
 import { KIND_LABEL } from "@/assets/data/practice-log";
 import {
   baseSize,
@@ -95,11 +100,23 @@ export interface GoalsOrb {
 
 const GOALS_ID = "__goals";
 
-/** A circle on the globe: a saved card, or the Goals circle (no card). */
+/** The Abhyasa circle: steady practice, shown by its colour. Not a card. */
+export interface AbhyasaOrb {
+  /** Practice days in the last 180 ÷ 180, 0–1: the colour. */
+  level: number;
+  /** Practice days in the last 180, for the circle's detail line. */
+  days: number;
+  onOpen: () => void;
+}
+
+const ABHYASA_ID = "__abhyasa";
+
+/** A circle on the globe: a saved card, or Goals or Abhyasa (no card). */
 interface Item {
   id: string;
   name: string;
   card?: SadhanaCard;
+  abhyasa?: true;
 }
 
 /** The pencil while it is being dragged: where it is drawn, and the circle under it. */
@@ -117,6 +134,7 @@ export function SadhanaSphere({
   onBegin,
   onEdit,
   goals,
+  abhyasa,
 }: {
   cards: readonly SadhanaCard[];
   /** Practice days within the frequency window, by card id. */
@@ -127,6 +145,8 @@ export function SadhanaSphere({
   onEdit: (card: SadhanaCard) => void;
   /** The Goals circle, first on the globe. */
   goals?: GoalsOrb;
+  /** The Abhyasa circle, after Goals. */
+  abhyasa?: AbhyasaOrb;
 }) {
   const accent = useAccent();
   const c = useAppColors();
@@ -137,12 +157,14 @@ export function SadhanaSphere({
   const [reduceMotion, setReduceMotion] = useState(false);
 
   const hasGoals = !!goals;
+  const hasAbhyasa = !!abhyasa;
   const items = useMemo<Item[]>(
     () => [
       ...(hasGoals ? [{ id: GOALS_ID, name: "Goals" }] : []),
+      ...(hasAbhyasa ? [{ id: ABHYASA_ID, name: "Abhyasa", abhyasa: true as const }] : []),
       ...cards.map((card) => ({ id: card.id, name: card.name, card })),
     ],
-    [cards, hasGoals],
+    [cards, hasGoals, hasAbhyasa],
   );
   const goalsDays = goals?.days ?? 0;
   const itemDays = useCallback(
@@ -180,8 +202,8 @@ export function SadhanaSphere({
     () => mostPractised(items.map((it) => (it.card ? itemDays(it) : null))),
     [items, itemDays],
   );
-  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, best });
-  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, best };
+  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, abhyasa, best });
+  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, abhyasa, best };
 
   // A card removed while gliding to it: forget the glide.
   if (focus.current !== null && focus.current >= points.length) focus.current = null;
@@ -369,7 +391,8 @@ export function SadhanaSphere({
           const t = touch.current;
           touch.current = null;
           if (!t) return;
-          const { items: its, points: pts, bases: bs, stage: st, onBegin: begin, goals: g } = latest.current;
+          const { items: its, points: pts, bases: bs, stage: st, onBegin: begin, goals: g, abhyasa: ab } =
+            latest.current;
           if (t.dragging) {
             // Held still before letting go: no fling.
             if (performance.now() - t.lt > 80) vel.current = [0, 0];
@@ -380,9 +403,10 @@ export function SadhanaSphere({
           if (hit === null) return run();
           if (orbs.find((o) => o.index === hit)?.centred) {
             focus.current = null;
-            const card = its[hit]?.card;
-            if (card) return begin(card);
-            g?.onOpen();
+            const it = its[hit];
+            if (it?.card) return begin(it.card);
+            if (it?.abhyasa) ab?.onOpen();
+            else g?.onOpen();
             return run();
           }
           vel.current = [0, 0];
@@ -437,6 +461,7 @@ export function SadhanaSphere({
           }
           const it = p.target !== null ? latest.current.items[p.target] : undefined;
           if (it?.card) latest.current.onEdit(it.card);
+          else if (it?.abhyasa) Alert.alert("Abhyasa stays", "Abhyasa shows your steady practice. Tap it to see it.");
           else if (it) Alert.alert("Goals stays", "Tap Goals to change your goals.");
         },
         onPanResponderTerminate: () => {
@@ -480,7 +505,7 @@ export function SadhanaSphere({
             <View
               key={it.id}
               pointerEvents="none"
-              testID={card ? `sphere-${card.id}` : "sphere-goals"}
+              testID={card ? `sphere-${card.id}` : it.abhyasa ? "sphere-abhyasa" : "sphere-goals"}
               style={[
                 styles.orb,
                 {
@@ -491,14 +516,16 @@ export function SadhanaSphere({
                   borderRadius: o.size / 2,
                   borderWidth: o.centred || isTarget ? 3 : 2,
                   borderColor: o.centred || isTarget ? accent.bright : accent.mid,
-                  backgroundColor: accent.trackOff,
+                  backgroundColor: it.abhyasa && abhyasa ? abhyasaColor(abhyasa.level) : accent.trackOff,
+                  overflow: it.abhyasa ? "hidden" : undefined,
                   opacity: isTarget ? 1 : o.opacity,
                   shadowColor: accent.bright,
                   shadowOpacity: o.centred ? 0.45 : isTarget ? 0.6 : 0,
                 },
               ]}
             >
-              {!card && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
+              {it.abhyasa && abhyasa ? <AbhyasaFill level={abhyasa.level} /> : null}
+              {!card && !it.abhyasa && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
               <View
                 style={[
                   styles.label,
@@ -525,7 +552,10 @@ export function SadhanaSphere({
                   <Text
                     style={[
                       styles.detail,
-                      { fontSize: LABEL_FS * 0.7, color: o.centred ? accent.bright : bt.muted },
+                      {
+                        fontSize: LABEL_FS * 0.7,
+                        color: o.centred ? accent.bright : it.abhyasa ? c.headerLiteShade : bt.muted,
+                      },
                     ]}
                     numberOfLines={1}
                   >
@@ -536,7 +566,9 @@ export function SadhanaSphere({
                       : !card
                         ? o.centred
                           ? "Tap to open"
-                          : `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`
+                          : it.abhyasa
+                            ? `${abhyasa?.days ?? 0} of ${ABHYASA_SPAN_DAYS} days`
+                            : `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`
                         : o.centred
                           ? "Tap to begin"
                           : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`}
@@ -580,7 +612,7 @@ export function SadhanaSphere({
           ? target !== null
             ? items[target]?.card
               ? `Let go to edit ${items[target]?.name ?? ""}`
-              : "Goals can't be edited here"
+              : `${items[target]?.name ?? "This"} can't be edited here`
             : "Move the pencil onto a circle"
           : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · drag the pencil onto a circle to edit"}
       </Text>

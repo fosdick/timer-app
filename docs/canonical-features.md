@@ -262,6 +262,14 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
 
 Promote with the user's words, or strike.
 
+- **Abhyasa** (nominated 2026-12-20, at the go): a circle on Sadhana, always there, coloured by
+  steady practice from dull green to deep purple. Level = practice days in the last 180 ÷ 180
+  (a day = at least 5 min, any tab, added together; longer days count the same; a missed day
+  costs one day, nothing resets). Tapped at the centre it opens a summary only. User's words:
+  "from a dull green for min to a deep purple for max. the scale is one interaction per day
+  continously for 180 days. to get above the half way point 90 days most have been in use";
+  "go with B". Guard: **contract test** (`assets/data/__tests__/abhyasa.test.ts`).
+
 - **App Support stays reachable** — it's an Apple App Store requirement. Lives on the App Settings
   page (header user menu → App Settings), alongside the promo code and purchases. Never remove it.
   (Provenance: user, 2026-06-20 — "app support is a requirement for Apple app store, can not lose

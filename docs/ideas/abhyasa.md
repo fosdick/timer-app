@@ -36,16 +36,31 @@ D. **Fill and fade.** Each practice day adds; each missed day drains a little (l
 B is the closest to your words. D is the closest to how abhyasa feels (a missed day is a
 small loss, not a reset).
 
-## Other open questions
+## Decided (2026-12-20)
 
-1. The minimum: 5 minutes across all tabs, or 5 minutes of one practice?
-2. Which practices count: all three tabs, or any started Sadhana card?
-3. The summary pop-up: what's in it? (days practised, current run, longest run, a calendar of
-   dots, the colour scale)
-4. Its size on the sphere: fixed, or sized like the others?
-5. Gradient colours: fixed green → purple, or themed with the app's accent?
-6. Does it start already on the sphere for everyone, or appear after the first practice day?
+Jarvis: "all your suggestions are good, go with B and in a data seed feature for test/dev only
+that is not part of the build so we can test without having to use it for 6 months."
 
-## Status
+1. **Gaps: option B.** The level is practice days within the last 180 (today included) ÷ 180.
+   A missed day costs one day; nothing resets; a long break fades it slowly.
+2. **A practice day:** at least 5 minutes, any tab, added together (3 min pranayama + 2 min
+   meditation counts). A longer day counts the same.
+3. **Colours:** fixed, not themed. A straight blend from dull green `#6b7e58` to deep purple
+   `#4a148c` (a hue sweep through teal and blue was tried first and read as a rainbow).
+4. **Size:** like Goals, by the days practised at all in the frequency window. Its colour is
+   its measure.
+5. **The summary pop-up** (tap it at the centre): days out of 180, the colour scale with a
+   marker, the current run, the longest run, the last 28 days as dots, and the rule written
+   out.
+6. **From the start:** always on the sphere, dull green until the first practice day.
+7. **Settling:** never settles on Abhyasa (or Goals); the most-practised card, as before.
+8. **Dev seed:** `npm run seed:dev -- <profile>` (`scripts/dev-seed-practice.mjs`) writes a
+   practice log into the simulator app's storage from the Mac. Not imported by the app, so
+   never in a build. Profiles: full, half, steady, holiday, beginner, week, clear; `--restore`
+   puts back the log it replaced.
 
-Idea, not a go.
+## Built
+
+On `dev-abhyasa` (2026-12-20): `assets/data/abhyasa.ts` (+ tests),
+`components/sadhana/AbhyasaFill.tsx`, `AbhyasaDialog.tsx`, wired into `SadhanaSphere.tsx` and
+`SadhanaScreen.tsx` (and the VoiceOver list). Canon: nominee, awaiting Jarvis.
