@@ -1,5 +1,5 @@
 /**
- * My Sadhana, opened by tapping the My Sadhana circle at the centre of
+ * My Sadhana, opened by double-tapping the My Sadhana circle at the centre of
  * Sadhana: your practice list as a checklist (docs/ideas/my-sadhana.md).
  *
  * - Tap an item to begin it: it fades to its tab and starts, as a circle does.
@@ -7,7 +7,8 @@
  *   clear at midnight, the list stays until you change it.
  * - Drag a row sideways out of the list to take it out (VoiceOver: the Remove
  *   action). Clear list empties it, after asking.
- * - Adding happens on the sphere: long-press a circle, let go on My Sadhana.
+ * - Adding happens on the sphere: tap My Sadhana so it sticks to the centre,
+ *   turn the sphere, long-press a circle, let go on My Sadhana.
  */
 import { useMemo, useRef } from "react";
 import {
@@ -83,7 +84,7 @@ export function MySadhanaDialog({
 
           {rows.length === 0 ? (
             <Text style={[styles.empty, { color: c.headerLiteShade }]}>
-              Long-press a circle on the sphere and let go on My Sadhana to add it to your list.
+              Turn the sphere, long-press a circle and let go on My Sadhana to add it to your list.
             </Text>
           ) : (
             <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>

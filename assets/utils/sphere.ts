@@ -230,3 +230,26 @@ export function hitTest(orbs: Orb[], x: number, y: number): number | null {
   }
   return best ? best.index : null;
 }
+
+// ── My Sadhana pinned at the centre (canon 19) ───────────────────────────────
+
+/** Two taps on My Sadhana within this many ms are a double-tap: it opens the list. */
+export const DOUBLE_TAP_MS = 320;
+
+/** Whether a tap at `nowMs` completes a double-tap with one at `prevMs` (null: none yet). */
+export function isDoubleTap(prevMs: number | null, nowMs: number): boolean {
+  return prevMs !== null && nowMs - prevMs >= 0 && nowMs - prevMs <= DOUBLE_TAP_MS;
+}
+
+/** The size of a circle at dead centre, front of the globe: how big pinned My Sadhana is drawn. */
+export function centreSize(base: number, stage: Stage): number {
+  return base * stage.scale * 1.95;
+}
+
+/**
+ * Pinned My Sadhana, held and carried, then let go at (x, y): it comes free
+ * (back into the orbit) only when let go outside its own edge.
+ */
+export function releasesPin(x: number, y: number, stage: Stage, size: number): boolean {
+  return Math.hypot(x - stage.cx, y - stage.cy) > size / 2;
+}

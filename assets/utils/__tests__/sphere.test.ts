@@ -16,6 +16,10 @@ import {
   spherePoints,
   sphereRadius,
   spin,
+  centreSize,
+  DOUBLE_TAP_MS,
+  isDoubleTap,
+  releasesPin,
 } from "../sphere";
 
 const len = (v: number[]) => Math.hypot(...v);
@@ -124,5 +128,28 @@ describe("settle", () => {
   it("breaks ties toward the first card", () => {
     expect(mostPractised([4, 4, 1])).toBe(0);
     expect(mostPractised([0, 0])).toBe(0);
+  });
+});
+
+// Canon 19: My Sadhana sticks to the centre when tapped, opens on a
+// double-tap, and is released by holding it and dragging it out.
+describe("My Sadhana pinned at the centre", () => {
+  it("opens on a double-tap, not a single tap", () => {
+    expect(isDoubleTap(null, 1000)).toBe(false);
+    expect(isDoubleTap(1000, 1000 + DOUBLE_TAP_MS)).toBe(true);
+    expect(isDoubleTap(1000, 1000 + DOUBLE_TAP_MS + 1)).toBe(false);
+  });
+
+  it("is drawn the size of a circle at dead centre", () => {
+    const st = { cx: 200, cy: 300, rad: 150, scale: 1 };
+    const front = layoutOrbs(IDENTITY, [[0, 0, 1]], [100], st)[0];
+    expect(centreSize(100, st)).toBeCloseTo(front.size);
+  });
+
+  it("comes free only when dragged out past its edge", () => {
+    const st = { cx: 200, cy: 300, rad: 150, scale: 1 };
+    expect(releasesPin(200, 300, st, 180)).toBe(false);
+    expect(releasesPin(200 + 89, 300, st, 180)).toBe(false);
+    expect(releasesPin(200 + 91, 300, st, 180)).toBe(true);
   });
 });

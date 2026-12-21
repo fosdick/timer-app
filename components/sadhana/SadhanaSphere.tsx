@@ -17,9 +17,11 @@
  * - Three circles are not cards. Goals, always there, opens the Goals dialog
  *   instead of a practice. Abhyasa, always there, is coloured by steady
  *   practice (dull green to deep purple, assets/data/abhyasa.ts) and opens its
- *   summary. My Sadhana, always there, is your practice list: long-press a
- *   circle to lift it and let go on My Sadhana to add it; at the centre it
- *   opens the list, and its dots (one per item) fill as they are done today.
+ *   summary. My Sadhana, always there, is your practice list (canon 19): tap
+ *   it and it glides to the centre and sticks there while the globe turns
+ *   behind it; long-press another circle and let go on it to add it; double-tap
+ *   it to open the list; hold it and drag it out to put it back on the globe.
+ *   Its dots (one per item) fill as they are done today.
  *   None of the three can be edited or started; all are sized like Goals, by
  *   the days practised at all in the window, and the sphere never settles on
  *   them.
@@ -49,14 +51,17 @@ import { ABHYASA_SPAN_DAYS, abhyasaColor } from "@/assets/data/abhyasa";
 import { KIND_LABEL } from "@/assets/data/practice-log";
 import {
   baseSize,
+  centreSize,
   glideStep,
   hitTest,
   IDENTITY,
+  isDoubleTap,
   layoutOrbs,
   mostPractised,
   type Mat3,
   nearestToFront,
   RECENTRE_Z,
+  releasesPin,
   shouldSettle,
   sphereRadius,
   spherePoints,
@@ -138,9 +143,13 @@ interface Item {
   mine?: true;
 }
 
-/** A circle lifted by a long-press, being carried to My Sadhana. */
+/**
+ * A circle lifted by a long-press: a card being carried to My Sadhana, or
+ * pinned My Sadhana itself being dragged out to release it (unpin).
+ */
 interface Carry {
-  card: SadhanaCard;
+  card?: SadhanaCard;
+  unpin?: true;
   x: number;
   y: number;
   /** My Sadhana's index when the lifted circle is over it. */
@@ -220,6 +229,12 @@ export function SadhanaSphere({
   const touch = useRef<Touch | null>(null);
   const pen = useRef<Pen | null>(null);
   const carry = useRef<Carry | null>(null);
+  // Canon 19: My Sadhana, tapped, glides to the centre and sticks there (pinned)
+  // while the globe turns behind it. A double-tap opens it; hold and drag it out
+  // to release it.
+  const pinned = useRef(false);
+  const pinOnArrive = useRef(false);
+  const lastMineTap = useRef<number | null>(null);
   const liftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdUntil = useRef(0);
   const raf = useRef<number | null>(null);
@@ -237,8 +252,29 @@ export function SadhanaSphere({
     () => mostPractised(items.map((it) => (it.card ? itemDays(it) : null))),
     [items, itemDays],
   );
-  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, abhyasa, mine, best });
-  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, abhyasa, mine, best };
+  const mineIndex = items.findIndex((it) => it.mine);
+  if (mineIndex < 0) pinned.current = false;
+  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, abhyasa, mine, best, mineIndex });
+  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, abhyasa, mine, best, mineIndex };
+
+  /** Pinned My Sadhana's size: a circle at dead centre. */
+  const pinSize = useCallback(() => {
+    const L = latest.current;
+    return L.mineIndex >= 0 ? centreSize(L.bases[L.mineIndex] ?? 0, L.stage) : 0;
+  }, []);
+  /** The circle under (x, y): pinned My Sadhana first, then the globe without it. */
+  const hitAt = useCallback(
+    (x: number, y: number): number | null => {
+      const L = latest.current;
+      if (pinned.current && L.mineIndex >= 0) {
+        if (!releasesPin(x, y, L.stage, pinSize())) return L.mineIndex;
+        const orbs = layoutOrbs(R.current, L.points, L.bases, L.stage).filter((o) => o.index !== L.mineIndex);
+        return hitTest(orbs, x, y);
+      }
+      return hitTest(layoutOrbs(R.current, L.points, L.bases, L.stage), x, y);
+    },
+    [pinSize],
+  );
 
   // A card removed while gliding to it: forget the glide.
   if (focus.current !== null && focus.current >= points.length) focus.current = null;
@@ -264,6 +300,10 @@ export function SadhanaSphere({
       R.current = g.R;
       if (g.done) {
         focus.current = null;
+        if (pinOnArrive.current) {
+          pinOnArrive.current = false;
+          pinned.current = true; // My Sadhana sticks to the centre
+        }
         if (settling.current) {
           settling.current = false;
           settled.current = true; // the last glide: rest here until woken
@@ -282,7 +322,9 @@ export function SadhanaSphere({
     } else if (settled.current) {
       moving = false; // settled: still until a touch, the tab or the app wakes it
     } else if (!reduceRef.current && pts.length > 0) {
-      if (shouldSettle(now - wakeAt.current)) {
+      if (shouldSettle(now - wakeAt.current) && pinned.current) {
+        settled.current = true; // My Sadhana holds the centre: just come to rest
+      } else if (shouldSettle(now - wakeAt.current)) {
         // Drifted its minute: glide the most-practised card in, then rest.
         const best = latest.current.best;
         focus.current = best >= 0 ? best : nearestToFront(R.current, pts).index;
@@ -293,7 +335,7 @@ export function SadhanaSphere({
         R.current = spin(R.current, DRIFT[0] * ddt, DRIFT[1] * ddt);
         // Drifted until every circle faces away: bring the nearest one back.
         const near = nearestToFront(R.current, pts);
-        if (near.z < RECENTRE_Z) focus.current = near.index;
+        if (near.z < RECENTRE_Z && !pinned.current) focus.current = near.index;
         else drifting = true;
       }
     } else {
@@ -405,12 +447,17 @@ export function SadhanaSphere({
           liftTimer.current = setTimeout(() => {
             liftTimer.current = null;
             const t = touch.current;
-            const { items: its, points: pts, bases: bs, stage: st, mine: m } = latest.current;
+            const { items: its, mine: m, mineIndex: mi } = latest.current;
             if (!t || t.dragging || !m) return;
-            const hit = hitTest(layoutOrbs(R.current, pts, bs, st), t.x, t.y);
+            const hit = hitAt(t.x, t.y);
+            focus.current = null;
+            if (hit !== null && hit === mi && pinned.current) {
+              // Holding pinned My Sadhana: it lifts, to be dragged out and released.
+              carry.current = { unpin: true, x: t.x + t.lx, y: t.y + t.ly, target: null };
+              return redraw();
+            }
             const card = hit !== null ? its[hit]?.card : undefined;
             if (!card) return;
-            focus.current = null;
             carry.current = { card, x: t.x + t.lx, y: t.y + t.ly - LIFT_RISE, target: null };
             redraw();
           }, LIFT_MS);
@@ -428,10 +475,11 @@ export function SadhanaSphere({
           if (cr) {
             // Carrying a lifted circle: the globe holds still; light up My Sadhana under it.
             cr.x = t.x + g.dx;
-            cr.y = t.y + g.dy - LIFT_RISE;
-            const { items: its, points: pts, bases: bs, stage: st } = latest.current;
-            const hit = hitTest(layoutOrbs(R.current, pts, bs, st), cr.x, cr.y);
-            cr.target = hit !== null && its[hit]?.mine ? hit : null;
+            cr.y = t.y + g.dy - (cr.unpin ? 0 : LIFT_RISE);
+            if (!cr.unpin) {
+              const hit = hitAt(cr.x, cr.y);
+              cr.target = hit !== null && latest.current.items[hit]?.mine ? hit : null;
+            }
             t.lt = now;
             redraw();
             return;
@@ -441,6 +489,7 @@ export function SadhanaSphere({
             t.dragging = true;
             dropLift(); // moved first: a turn, not a lift
             focus.current = null;
+            pinOnArrive.current = false;
             holdUntil.current = 0;
           }
           if (t.dragging) {
@@ -464,29 +513,64 @@ export function SadhanaSphere({
           if (cr) {
             // Let go: on My Sadhana it joins the list; anywhere else nothing happens.
             carry.current = null;
+            if (cr.unpin) {
+              // Dragged out past its edge: back into the orbit. Inside it: stays.
+              if (releasesPin(cr.x, cr.y, latest.current.stage, pinSize())) pinned.current = false;
+              redraw();
+              return run();
+            }
             redraw();
-            if (cr.target !== null) latest.current.mine?.onAdd(cr.card);
+            if (cr.target !== null && cr.card) latest.current.mine?.onAdd(cr.card);
             // Hold the globe still, so My Sadhana stays put for the next one.
             holdUntil.current = performance.now() + HOLD_MS;
             return run();
           }
           if (!t) return;
-          const { items: its, points: pts, bases: bs, stage: st, onBegin: begin, goals: g, abhyasa: ab, mine: m } =
-            latest.current;
+          const {
+            items: its,
+            points: pts,
+            bases: bs,
+            stage: st,
+            onBegin: begin,
+            goals: g,
+            abhyasa: ab,
+            mine: m,
+            mineIndex: mi,
+          } = latest.current;
           if (t.dragging) {
             // Held still before letting go: no fling.
             if (performance.now() - t.lt > 80) vel.current = [0, 0];
             return run();
           }
-          const orbs = layoutOrbs(R.current, pts, bs, st);
-          const hit = hitTest(orbs, t.x, t.y);
+          const hit = hitAt(t.x, t.y);
           if (hit === null) return run();
+          if (hit === mi) {
+            if (pinned.current) {
+              // Pinned: a double-tap opens the list; a single tap does nothing.
+              const now = performance.now();
+              if (isDoubleTap(lastMineTap.current, now)) {
+                lastMineTap.current = null;
+                m?.onOpen();
+              } else {
+                lastMineTap.current = now;
+              }
+              return run();
+            }
+            // Tapped: glide to the centre and stick there.
+            vel.current = [0, 0];
+            focus.current = hit;
+            pinOnArrive.current = true;
+            lastMineTap.current = null;
+            return run();
+          }
+          // My Sadhana holds the centre: other circles are only for dropping in.
+          if (pinned.current) return run();
+          const orbs = layoutOrbs(R.current, pts, bs, st);
           if (orbs.find((o) => o.index === hit)?.centred) {
             focus.current = null;
             const it = its[hit];
             if (it?.card) return begin(it.card);
             if (it?.abhyasa) ab?.onOpen();
-            else if (it?.mine) m?.onOpen();
             else g?.onOpen();
             return run();
           }
@@ -502,7 +586,7 @@ export function SadhanaSphere({
           run();
         },
       }),
-    [run, redraw, dropLift],
+    [run, redraw, dropLift, hitAt, pinSize],
   );
 
   // ── the pencil: drag it onto a circle to edit that circle ───────────────
@@ -529,8 +613,7 @@ export function SadhanaSphere({
           // Drawn above the finger, so the circle it points at is not hidden.
           p.x = h.x + g.dx;
           p.y = h.y + g.dy - (p.moved ? PENCIL.lift : 0);
-          const { points: pts, bases: bs, stage: st } = latest.current;
-          p.target = p.moved ? hitTest(layoutOrbs(R.current, pts, bs, st), p.x, p.y) : null;
+          p.target = p.moved ? hitAt(p.x, p.y) : null;
           redraw();
         },
         onPanResponderRelease: () => {
@@ -546,7 +629,7 @@ export function SadhanaSphere({
           const it = p.target !== null ? latest.current.items[p.target] : undefined;
           if (it?.card) latest.current.onEdit(it.card);
           else if (it?.abhyasa) Alert.alert("Abhyasa stays", "Abhyasa shows your steady practice. Tap it to see it.");
-          else if (it?.mine) Alert.alert("My Sadhana stays", "Tap My Sadhana to see your list and change it.");
+          else if (it?.mine) Alert.alert("My Sadhana stays", "Double-tap My Sadhana at the centre to see your list and change it.");
           else if (it) Alert.alert("Goals stays", "Tap Goals to change your goals.");
         },
         onPanResponderTerminate: () => {
@@ -555,7 +638,7 @@ export function SadhanaSphere({
           run();
         },
       }),
-    [run, redraw],
+    [run, redraw, hitAt],
   );
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -566,7 +649,27 @@ export function SadhanaSphere({
   const penNow = pen.current;
   const carryNow = carry.current;
   const target = penNow?.target ?? carryNow?.target ?? null;
-  const orbs = box.w > 0 ? layoutOrbs(R.current, points, bases, stage) : [];
+  const isPinned = pinned.current && mineIndex >= 0;
+  // Pinned My Sadhana is drawn on its own, above the globe; nothing behind it is "centred".
+  const orbs =
+    box.w > 0
+      ? layoutOrbs(R.current, points, bases, stage)
+          .filter((o) => !(isPinned && o.index === mineIndex))
+          .map((o) => (isPinned ? { ...o, centred: false } : o))
+      : [];
+  const unpinning = carryNow?.unpin ? carryNow : null;
+  const pinOrb =
+    isPinned && box.w > 0
+      ? {
+          index: mineIndex,
+          x: unpinning ? unpinning.x : stage.cx,
+          y: unpinning ? unpinning.y : stage.cy,
+          size: centreSize(bases[mineIndex] ?? 0, stage),
+          opacity: 1,
+          centred: true,
+        }
+      : null;
+  const free = unpinning ? releasesPin(unpinning.x, unpinning.y, stage, pinOrb?.size ?? 0) : false;
   const home = { x: box.w - PENCIL.right, y: PENCIL.top };
   const penAt = penNow ? { x: penNow.x, y: penNow.y } : home;
 
@@ -578,7 +681,7 @@ export function SadhanaSphere({
             Nothing here yet. Use the bookmark at the top of any practice tab to save it as a circle.
           </Text>
         ) : null}
-        {orbs.map((o) => {
+        {[...orbs, ...(pinOrb ? [pinOrb] : [])].map((o) => {
           const it = items[o.index];
           if (!it) return null;
           const card = it.card;
@@ -589,7 +692,10 @@ export function SadhanaSphere({
           const k = Math.min(1, o.size / LABEL_REF);
           let detail: string;
           if (isTarget) detail = carryNow ? "Let go to add" : card ? "Let go to edit" : "Not editable";
+          else if (it.mine && o === pinOrb)
+            detail = unpinning ? (free ? "Let go to release" : "Drag out to release") : "Double-tap to open";
           else if (card) detail = o.centred ? "Tap to begin" : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`;
+          else if (it.mine && o.centred) detail = "Tap to keep it here";
           else if (o.centred) detail = "Tap to open";
           else if (it.abhyasa) detail = `${abhyasa?.days ?? 0} of ${ABHYASA_SPAN_DAYS} days`;
           else if (it.mine) detail = mineDetail(mine?.done ?? []);
@@ -612,6 +718,7 @@ export function SadhanaSphere({
                   backgroundColor: it.abhyasa && abhyasa ? abhyasaColor(abhyasa.level) : accent.trackOff,
                   overflow: it.abhyasa ? "hidden" : undefined,
                   opacity: isTarget ? 1 : o.opacity,
+                  zIndex: o === pinOrb ? 10 : undefined,
                   shadowColor: accent.bright,
                   shadowOpacity: o.centred ? 0.45 : isTarget ? 0.6 : 0,
                 },
@@ -663,7 +770,7 @@ export function SadhanaSphere({
       </View>
 
       {/* A lifted circle, carried above the finger to My Sadhana. */}
-      {carryNow ? (
+      {carryNow?.card ? (
         <View
           pointerEvents="none"
           testID="sphere-lifted"
@@ -723,7 +830,11 @@ export function SadhanaSphere({
       ) : null}
 
       <Text style={[styles.hint, { color: bt.label }]}>
-        {carryNow
+        {unpinning
+          ? free
+            ? "Let go to put My Sadhana back on the sphere"
+            : "Drag My Sadhana out to put it back on the sphere"
+          : carryNow?.card
           ? target !== null
             ? `Let go to add ${carryNow.card.name} to My Sadhana`
             : "Carry it onto My Sadhana"
@@ -733,7 +844,9 @@ export function SadhanaSphere({
               ? `Let go to edit ${items[target]?.name ?? ""}`
               : `${items[target]?.name ?? "This"} can't be edited here`
             : "Move the pencil onto a circle"
-          : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · long-press a circle to add it to My Sadhana · drag the pencil onto a circle to edit"}
+          : isPinned
+            ? "Turn the sphere · hold a circle and drop it on My Sadhana · double-tap to open · hold My Sadhana and drag it out to release"
+            : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · tap My Sadhana to keep it at the centre · drag the pencil onto a circle to edit"}
       </Text>
     </View>
   );
@@ -741,7 +854,7 @@ export function SadhanaSphere({
 
 /** My Sadhana's detail line: how much of the list is done today. */
 function mineDetail(done: readonly boolean[]): string {
-  if (done.length === 0) return "Long-press to add";
+  if (done.length === 0) return "Your practice list";
   const n = done.filter(Boolean).length;
   return n === done.length ? "All done today" : `${n} of ${done.length} done`;
 }

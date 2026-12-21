@@ -104,6 +104,25 @@ v2 candidates: play the list straight through; reorder.
 - Simulator-tested: add (twice in a row), take out, begin from the list, tick on return, "All
   done today", the list kept across a reinstall.
 
+## Correction (2026-12-20, after the phone build)
+
+> one correction. the user can not drag circle to the my sadhana circle unless they are in
+> view. update so that the my sadhana circle sticks to the center when tap, use double tap to
+> open. then once my sadhana is stuck to the middle the larger sphere will orbit as regular to
+> move other circles into view. to release the my sadhana the user presses and holds and then
+> drags it free back into the orbit.
+
+- Tap My Sadhana: it glides to the centre and **sticks** there (pinned), drawn above the sphere.
+- While it is pinned the sphere turns as usual behind it (drag, fling, drift), bringing other
+  circles into view to long-press and drop in. Tapping another circle does nothing then (it
+  would only glide behind My Sadhana); the sphere does not settle on a card while pinned.
+- **Double-tap** My Sadhana to open the checklist (a single tap no longer opens it).
+- **Release:** press and hold My Sadhana until it lifts, drag it out past its own edge and let
+  go; it goes back to its place on the sphere. Let go inside its edge and it stays pinned.
+
+Built the same evening on `dev-my-sadhana` and simulator-tested: tap to pin, the sphere turns
+behind it, long-press and drop in while pinned, double-tap opens, hold and drag out releases.
+
 ## Status
 
 Built for v1. Canon 19, ratified 2026-12-20.

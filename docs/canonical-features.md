@@ -269,16 +269,26 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
 - Guard: **contract test** (`assets/data/__tests__/abhyasa.test.ts`).
 
 ### 19. My Sadhana: a practice list on the sphere, run as a checklist
-- Always on the sphere, beside Goals and Abhyasa; it cannot be renamed or deleted. Long-press a
-  saved circle and let go on My Sadhana to add it (only saved circles; repeats allowed). At the
-  centre it opens a checklist: tap an item to begin it; it ticks once practised today (a
-  stopped practice counts at once). The list stays until you change it (drag a row aside, or
-  Clear list); the ticks clear at midnight.
+- Always on the sphere, beside Goals and Abhyasa; it cannot be renamed or deleted.
+- **Tap it and it sticks to the centre.** While it is there the sphere turns as usual behind it,
+  bringing the other circles into view. Long-press a saved circle and let go on My Sadhana to
+  add it (only saved circles; repeats allowed). **Double-tap** it to open the checklist. To
+  release it, **press and hold, then drag it out** past its edge; it goes back to the sphere.
+- The checklist: tap an item to begin it; it ticks once practised today (a stopped practice
+  counts at once). The list stays until you change it (drag a row aside, or Clear list); the
+  ticks clear at midnight.
 - Provenance: user, 2026-12-20: "the user sits down in the morning with the app and makes a bit
   of a list of what they would like to practice that day"; "it should be limited to existing
   'book marked' circles"; "checklist for v1, list stays until i change it." Ratified
-  2026-12-20: "Yes, ratify it".
-- Guard: **contract test** (`assets/data/__tests__/my-sadhana.test.ts`).
+  2026-12-20: "Yes, ratify it". Amended the same day (after the first phone build): "the user
+  can not drag circle to the my sadhana circle unless they are in view. update so that the my
+  sadhana circle sticks to the center when tap, use double tap to open. then once my sadhana is
+  stuck to the middle the larger sphere will orbit as regular to move other circles into view.
+  to release the my sadhana the user presses and holds and then drags it free back into the
+  orbit."
+- Guard: **contract tests** (`assets/data/__tests__/my-sadhana.test.ts`; "My Sadhana pinned at
+  the centre" in `assets/utils/__tests__/sphere.test.ts`: double-tap, release past its edge) +
+  manifest for the gestures in `components/sadhana/SadhanaSphere.tsx`.
 
 ## Nominees — observed by Claude, NOT yet ratified
 
