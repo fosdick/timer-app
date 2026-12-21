@@ -62,6 +62,12 @@ const HOLD_MS = 8000; // after a circle glides to the centre, the drift waits th
 const DRIFT = [0.07, 0.018] as const; // rad/s, sideways and up/down
 const DRIFT_FPS = 15; // the idle drift redraws this often; touch, glide and fling run every frame
 const DRIFT_FRAME_MS = 1000 / DRIFT_FPS;
+// A circle's labels are laid out once, in a LABEL_REF-wide circle at LABEL_FS,
+// then scaled with the circle (never above full size). From 77 pt up this
+// matches the old fontSize clamp(size × 0.13, 10, 18); smaller circles, far
+// back on the sphere, now get text below 10 pt instead of a 10 pt floor.
+const LABEL_FS = 18;
+const LABEL_REF = 138; // pt: the circle size whose label is LABEL_FS
 const DRIFT_MAX_STEP = 0.25; // s: the longest drift step, so a stall never jumps far
 // The pencil: its resting centre in stage coordinates (from the top-right
 // corner), its size, and how far above the finger it rides while dragged.
@@ -442,7 +448,9 @@ export function SadhanaSphere({
           const card = it.card;
           const n = itemDays(it);
           const isTarget = target === o.index;
-          const fs = Math.max(10, Math.min(18, o.size * 0.13));
+          // The labels are laid out once, at LABEL_REF, and scaled with the circle:
+          // a new fontSize every frame re-lays the text out, and it steps.
+          const k = Math.min(1, o.size / LABEL_REF);
           return (
             <View
               key={it.id}
@@ -465,40 +473,51 @@ export function SadhanaSphere({
                 },
               ]}
             >
-              {o.size > 50 ? (
-                <Text
-                  style={[styles.name, { fontSize: fs, color: c.headerLiteShade }]}
-                  // One word gets one line, so it shrinks to fit instead of
-                  // breaking mid-word ("Vinyas / a"); several words may wrap.
-                  numberOfLines={/\s/.test(it.name.trim()) ? 2 : 1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.6}
-                >
-                  {it.name}
-                </Text>
-              ) : null}
               {!card && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
-              {o.size > 100 ? (
-                <Text
-                  style={[
-                    styles.detail,
-                    { fontSize: Math.max(10, fs * 0.7), color: o.centred ? accent.bright : bt.muted },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {isTarget
-                    ? card
-                      ? "Let go to edit"
-                      : "Not editable"
-                    : !card
-                      ? o.centred
-                        ? "Tap to open"
-                        : `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`
-                      : o.centred
-                        ? "Tap to begin"
-                        : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`}
-                </Text>
-              ) : null}
+              <View
+                style={[
+                  styles.label,
+                  {
+                    left: (o.size - LABEL_REF) / 2,
+                    top: (o.size - LABEL_REF) / 2,
+                    transform: [{ scale: k }],
+                  },
+                ]}
+              >
+                {o.size > 50 ? (
+                  <Text
+                    style={[styles.name, { fontSize: LABEL_FS, color: c.headerLiteShade }]}
+                    // One word gets one line, so it shrinks to fit instead of
+                    // breaking mid-word ("Vinyas / a"); several words may wrap.
+                    numberOfLines={/\s/.test(it.name.trim()) ? 2 : 1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.6}
+                  >
+                    {it.name}
+                  </Text>
+                ) : null}
+                {o.size > 100 ? (
+                  <Text
+                    style={[
+                      styles.detail,
+                      { fontSize: LABEL_FS * 0.7, color: o.centred ? accent.bright : bt.muted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {isTarget
+                      ? card
+                        ? "Let go to edit"
+                        : "Not editable"
+                      : !card
+                        ? o.centred
+                          ? "Tap to open"
+                          : `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`
+                        : o.centred
+                          ? "Tap to begin"
+                          : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           );
         })}
@@ -553,6 +572,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     shadowOffset: { width: 0, height: 0 },
     shadowRadius: 16,
+  },
+  label: {
+    position: "absolute",
+    width: LABEL_REF,
+    height: LABEL_REF,
+    alignItems: "center",
+    justifyContent: "center",
   },
   name: { fontWeight: "500", textAlign: "center", paddingHorizontal: 8 },
   detail: { marginTop: 4, textAlign: "center", paddingHorizontal: 10 },
