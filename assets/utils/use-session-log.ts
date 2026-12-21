@@ -35,6 +35,7 @@ import {
   PracticeKind,
   removeSession,
   PracticeLog,
+  PracticeSession,
   resumeSession,
   SessionMeta,
 } from "@/assets/data/practice-log";
@@ -103,6 +104,29 @@ function savePending(s: OpenSession, atMs: number): void {
   void enqueue(() => AsyncStorage.setItem(pendingKey(s.kind), JSON.stringify({ session: s, savedAtMs: atMs }))).catch(
     () => undefined,
   );
+}
+
+/**
+ * The sessions still open (pending), each as the record it would become if it
+ * closed now, without logging them. A practice that was stopped stays open
+ * (it may be resumed) until it is reset or idle for IDLE_CLOSE_MS; My Sadhana
+ * counts it as done meanwhile. Same id as the record it becomes, so merging
+ * with appendSession never counts it twice.
+ */
+export async function loadOpenSessions(): Promise<PracticeSession[]> {
+  const out: PracticeSession[] = [];
+  for (const kind of ["yoga", "breath", "meditation"] as const) {
+    try {
+      const raw = await AsyncStorage.getItem(pendingKey(kind));
+      if (!raw) continue;
+      const { session, savedAtMs } = JSON.parse(raw) as { session: OpenSession; savedAtMs: number };
+      const rec = closeSession(pauseSession(session, savedAtMs), savedAtMs, false);
+      if (rec) out.push(rec);
+    } catch {
+      // unreadable: leave it to flushPendingSessions
+    }
+  }
+  return out;
 }
 
 /**

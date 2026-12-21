@@ -68,6 +68,42 @@ grow:
 11. **On the sphere:** My Sadhana shows small dots around its rim, one per item, filled when
     done; at the centre it opens the list.
 
+## Decided (2026-12-20)
+
+Jarvis: "checklist for v1, list stays until i change it." The other suggestions above were taken
+as written ("good work, you did a great job interpreting my request! please continue moving
+foward"), with two changes:
+
+- **The list stays until you change it** (not cleared at midnight). The ticks are today's: an
+  item is ticked when a session started from its card is logged today, so they clear at
+  midnight on their own while the list stays. With the list kept, "same as yesterday" is not
+  needed.
+- **Adding:** long-press a circle to lift it, carry it onto My Sadhana, let go. A quick drag
+  still turns the sphere, and a long-press let go without moving does nothing (no accidental
+  start).
+- **Running it:** a checklist. My Sadhana at the centre, tapped, opens the list; tap an item to
+  begin it. Done items show ticked; finishing the list adds nothing extra.
+- **Taking one out:** drag its row sideways out of the list. There is also Clear list.
+- My Sadhana is a fixed circle like Goals and Abhyasa: always there, not editable, one only.
+- On the sphere: one dot per item around its rim, filled when done.
+
+v2 candidates: play the list straight through; reorder.
+
+## Built (2026-12-20, `dev-my-sadhana`)
+
+- `assets/data/my-sadhana.ts` (pure, tested): the list, repeats, prune deleted cards, which
+  items are done today. A card in the list twice needs two sessions today.
+- The circle on the sphere (`SadhanaSphere.tsx`): long-press a circle (450 ms, without moving)
+  to lift it; it rides above the finger; let go on My Sadhana to add it. The globe holds still
+  after a drop so several can be added in a row. Rim dots, filled when done.
+- The checklist (`MySadhanaDialog.tsx`): tap to begin (Next / Begin / Again), drag a row aside
+  to take it out, Clear list. VoiceOver: a My Sadhana row, and "Add to My Sadhana" on each card.
+- Ticks count a practice stopped but not yet logged: Stop pauses on Pranayama and Meditation,
+  and the session is logged only when it closes (reset, 10 idle minutes), so the open session
+  counts too (`loadOpenSessions`).
+- Simulator-tested: add (twice in a row), take out, begin from the list, tick on return, "All
+  done today", the list kept across a reinstall.
+
 ## Status
 
-Idea, bigger feature, to iterate. Not a go.
+Built for v1. Canon: nominee, awaiting Jarvis.

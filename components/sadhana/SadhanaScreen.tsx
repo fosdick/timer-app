@@ -12,21 +12,37 @@
  *
  * Goals is always there too, as a circle (or the first row of the list): it
  * opens the Goals dialog, the goals and this week against them. So is Abhyasa
- * (the second): coloured by steady practice, it opens its summary.
+ * (the second): coloured by steady practice, it opens its summary. And My
+ * Sadhana (the third): your practice list, a checklist (MySadhanaDialog).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import {
+  appendSession,
+  emptyLog,
   localDateOf,
   practiceDaysByCard,
   recentSummary,
   totalsByKind,
   type KindTotal,
+  type PracticeLog,
 } from "@/assets/data/practice-log";
 import { goalProgress, goalWeekSpan } from "@/assets/data/practice-goals";
 import { abhyasaSummary, ABHYASA_SPAN_DAYS, type AbhyasaSummary } from "@/assets/data/abhyasa";
-import { loadPracticeLog } from "@/assets/utils/use-session-log";
+import {
+  addToMySadhana,
+  emptyMySadhana,
+  MAX_MY_SADHANA,
+  MY_SADHANA_KEY,
+  mySadhanaDone,
+  parseMySadhana,
+  pruneMySadhana,
+  removeFromMySadhana,
+  type MySadhanaList,
+} from "@/assets/data/my-sadhana";
+import { loadOpenSessions, loadPracticeLog } from "@/assets/utils/use-session-log";
 import { SadhanaSphere } from "./SadhanaSphere";
 import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
@@ -35,6 +51,7 @@ import { useSadhanaLaunch } from "./sadhana-launch";
 import { useEditSadhanaCard, useSadhanaCards } from "./sadhana-cards";
 import { GoalsDialog } from "./GoalsDialog";
 import { AbhyasaDialog } from "./AbhyasaDialog";
+import { MySadhanaDialog } from "./MySadhanaDialog";
 
 export default function SadhanaScreen() {
   const t = useBreathTheme();
@@ -65,11 +82,37 @@ export default function SadhanaScreen() {
     [lastWeek, practiceGoals],
   );
   const goalsOrb = useMemo(() => ({ days: practiceDays, rings, onOpen: openGoals }), [practiceDays, rings, openGoals]);
+  const mine = useMySadhana(cards, loaded);
+  const [log, setLog] = useState<PracticeLog>(emptyLog());
+  const [mineOpen, setMineOpen] = useState(false);
+  const openMine = useCallback(() => setMineOpen(true), []);
+  const closeMine = useCallback(() => setMineOpen(false), []);
+  const mineDone = useMemo(() => mySadhanaDone(mine.items, log, localDateOf(new Date())), [mine.items, log]);
+  const mineRows = useMemo(() => {
+    const byId = new Map(cards.map((card) => [card.id, card]));
+    return mine.items.flatMap((id, i) => {
+      const card = byId.get(id);
+      return card ? [{ card, done: mineDone[i] ?? false }] : [];
+    });
+  }, [cards, mine.items, mineDone]);
+  const mineAdd = mine.add;
+  const mineOrb = useMemo(() => ({ done: mineDone, onOpen: openMine, onAdd: mineAdd }), [mineDone, openMine, mineAdd]);
+  const beginFromList = useCallback(
+    (card: SadhanaCard) => {
+      setMineOpen(false);
+      launch(card);
+    },
+    [launch],
+  );
   // Re-read the log each time the tab comes into view, so a practice just
   // finished grows its circle, and when the Goals dialog closes (the log may
   // have been cleared there).
   const live = useRef(true);
   const reload = useCallback(() => {
+    // My Sadhana's ticks also count a practice stopped but not yet logged (still open).
+    Promise.all([loadPracticeLog(), loadOpenSessions()]).then(([logged, open]) => {
+      if (live.current) setLog(open.reduce(appendSession, logged));
+    });
     loadPracticeLog().then((log) => {
       if (!live.current) return;
       const today = localDateOf(new Date());
@@ -97,6 +140,14 @@ export default function SadhanaScreen() {
     <>
       <GoalsDialog visible={goalsOpen} onClose={closeGoals} />
       <AbhyasaDialog visible={abhyasaOpen} summary={abhyasa} onClose={closeAbhyasa} />
+      <MySadhanaDialog
+        visible={mineOpen}
+        rows={mineRows}
+        onBegin={beginFromList}
+        onRemove={mine.removeAt}
+        onClear={mine.clear}
+        onClose={closeMine}
+      />
     </>
   );
 
@@ -116,6 +167,7 @@ export default function SadhanaScreen() {
             onEdit={editor.edit}
             goals={goalsOrb}
             abhyasa={abhyasaOrb}
+            mine={mineOrb}
           />
         ) : null}
         {dialog}
@@ -158,6 +210,24 @@ export default function SadhanaScreen() {
           </View>
           <Text style={styles.begin}>Open</Text>
         </Pressable>
+        <Pressable
+          testID="sadhana-my-sadhana"
+          accessibilityRole="button"
+          accessibilityLabel="My Sadhana"
+          accessibilityHint="Opens your practice list"
+          onPress={openMine}
+          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+        >
+          <View style={styles.cardText}>
+            <Text style={styles.name}>My Sadhana</Text>
+            <Text style={styles.detail}>
+              {mineRows.length === 0
+                ? "Your practice list is empty"
+                : `${mineRows.filter((r) => r.done).length} of ${mineRows.length} done today`}
+            </Text>
+          </View>
+          <Text style={styles.begin}>Open</Text>
+        </Pressable>
         {cards.map((card) => (
           <Card
             key={card.id}
@@ -166,6 +236,7 @@ export default function SadhanaScreen() {
             onPress={() => launch(card)}
             onRename={() => editor.rename(card)}
             onDelete={() => editor.remove(card)}
+            onAddToList={() => mine.add(card)}
           />
         ))}
         {loaded && cards.length === 0 ? (
@@ -177,6 +248,53 @@ export default function SadhanaScreen() {
       {dialog}
     </ScrollView>
   );
+}
+
+/**
+ * My Sadhana's list, kept in storage until you change it. Cards deleted from
+ * Sadhana drop out of it once the cards have loaded.
+ */
+function useMySadhana(cards: readonly SadhanaCard[], cardsLoaded: boolean) {
+  const [list, setList] = useState<MySadhanaList>(emptyMySadhana());
+  const [loaded, setLoaded] = useState(false);
+  const latest = useRef(list);
+  latest.current = list;
+
+  useEffect(() => {
+    AsyncStorage.getItem(MY_SADHANA_KEY)
+      .then((raw) => (raw ? JSON.parse(raw) : null))
+      .catch(() => null)
+      .then((raw) => {
+        setList(parseMySadhana(raw));
+        setLoaded(true);
+      });
+  }, []);
+
+  const commit = useCallback((next: MySadhanaList) => {
+    if (next === latest.current) return;
+    latest.current = next;
+    setList(next);
+    AsyncStorage.setItem(MY_SADHANA_KEY, JSON.stringify(next)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (loaded && cardsLoaded) commit(pruneMySadhana(latest.current, cards.map((c) => c.id)));
+  }, [loaded, cardsLoaded, cards, commit]);
+
+  const add = useCallback(
+    (card: SadhanaCard) => {
+      if (latest.current.items.length >= MAX_MY_SADHANA) {
+        Alert.alert("My Sadhana is full", `It holds up to ${MAX_MY_SADHANA} practices. Take one out to make room.`);
+        return;
+      }
+      commit(addToMySadhana(latest.current, card.id));
+    },
+    [commit],
+  );
+  const removeAt = useCallback((i: number) => commit(removeFromMySadhana(latest.current, i)), [commit]);
+  const clear = useCallback(() => commit(emptyMySadhana()), [commit]);
+
+  return useMemo(() => ({ items: list.items, add, removeAt, clear }), [list.items, add, removeAt, clear]);
 }
 
 function useScreenReader(): boolean {
@@ -195,25 +313,29 @@ function Card({
   onPress,
   onRename,
   onDelete,
+  onAddToList,
 }: {
   card: SadhanaCard;
   styles: ReturnType<typeof makeStyles>;
   onPress: () => void;
   onRename: () => void;
   onDelete: () => void;
+  onAddToList: () => void;
 }) {
   return (
     <Pressable
       testID={`sadhana-${card.id}`}
       accessibilityRole="button"
       accessibilityLabel={`Begin ${card.name}`}
-      accessibilityHint="Swipe up or down for rename and delete"
+      accessibilityHint="Swipe up or down to add to My Sadhana, rename or delete"
       // VoiceOver's rotor actions: the list's equivalent of dragging to the pencil.
       accessibilityActions={[
+        { name: "add", label: "Add to My Sadhana" },
         { name: "rename", label: "Rename" },
         { name: "delete", label: "Delete" },
       ]}
       onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === "add") onAddToList();
         if (e.nativeEvent.actionName === "rename") onRename();
         if (e.nativeEvent.actionName === "delete") onDelete();
       }}

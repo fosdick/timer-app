@@ -1,0 +1,78 @@
+/**
+ * My Sadhana: the list of what you mean to practise, made from your saved
+ * Sadhana cards (docs/ideas/my-sadhana.md).
+ *
+ * Jarvis, 2026-12-20: "the user sits down in the morning with the app and
+ * makes a bit of a list of what they would like to practice that day";
+ * "checklist for v1, list stays until i change it."
+ *
+ * - The list is card ids, in the order they were added. The same card may go
+ *   in more than once (the same pranayama morning and evening).
+ * - The list stays until you change it. The ticks are today's: an item is
+ *   ticked when a session started from its card is logged today, so they
+ *   clear at midnight on their own.
+ * - A card deleted from Sadhana drops out of the list.
+ *
+ * Pure logic (tested in __tests__/my-sadhana.test.ts); storage and the dialog
+ * live in components/sadhana/.
+ */
+import type { PracticeLog } from "./practice-log";
+
+export const MY_SADHANA_KEY = "my_sadhana";
+/** The most items the list holds: a long morning, with room to spare. */
+export const MAX_MY_SADHANA = 12;
+
+export interface MySadhanaList {
+  v: 1;
+  /** Card ids, in order; repeats allowed. */
+  items: string[];
+}
+
+export const emptyMySadhana = (): MySadhanaList => ({ v: 1, items: [] });
+
+/** Whatever storage holds, as a list; anything unrecognised is an empty list. */
+export function parseMySadhana(raw: unknown): MySadhanaList {
+  if (!raw || typeof raw !== "object" || !Array.isArray((raw as MySadhanaList).items)) return emptyMySadhana();
+  const items = (raw as MySadhanaList).items.filter((x): x is string => typeof x === "string" && x.length > 0);
+  return { v: 1, items: items.slice(0, MAX_MY_SADHANA) };
+}
+
+/** Add a card at the end. Unchanged when the list is full. */
+export function addToMySadhana(list: MySadhanaList, cardId: string): MySadhanaList {
+  if (!cardId || list.items.length >= MAX_MY_SADHANA) return list;
+  return { v: 1, items: [...list.items, cardId] };
+}
+
+/** Take out the item at `index` (one of a repeated card, not all of them). */
+export function removeFromMySadhana(list: MySadhanaList, index: number): MySadhanaList {
+  if (index < 0 || index >= list.items.length) return list;
+  return { v: 1, items: list.items.filter((_, i) => i !== index) };
+}
+
+/** The list without cards that no longer exist. */
+export function pruneMySadhana(list: MySadhanaList, cardIds: readonly string[]): MySadhanaList {
+  const known = new Set(cardIds);
+  const items = list.items.filter((id) => known.has(id));
+  return items.length === list.items.length ? list : { v: 1, items };
+}
+
+/**
+ * Which items are done today, one flag per item. A card in the list twice
+ * needs two sessions today: the first session ticks the first of them.
+ */
+export function mySadhanaDone(items: readonly string[], log: PracticeLog, today: string): boolean[] {
+  const sessions: Record<string, number> = {};
+  for (const s of log.sessions) {
+    if (s.localDate === today && s.sadhanaId) sessions[s.sadhanaId] = (sessions[s.sadhanaId] ?? 0) + 1;
+  }
+  return items.map((id) => {
+    if (!sessions[id]) return false;
+    sessions[id] -= 1;
+    return true;
+  });
+}
+
+/** The first item not yet done today, or -1 when all are (or the list is empty). */
+export function mySadhanaNext(done: readonly boolean[]): number {
+  return done.indexOf(false);
+}

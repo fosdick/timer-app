@@ -14,10 +14,13 @@
  *   Preference, default 14) its card was practised: days, not minutes, so a
  *   6-minute sit and a 40-minute flow weigh the same for showing up.
  *
- * - Two circles are not cards. Goals, always there, opens the Goals dialog
+ * - Three circles are not cards. Goals, always there, opens the Goals dialog
  *   instead of a practice. Abhyasa, always there, is coloured by steady
  *   practice (dull green to deep purple, assets/data/abhyasa.ts) and opens its
- *   summary. Neither can be edited or started; both are sized like Goals, by
+ *   summary. My Sadhana, always there, is your practice list: long-press a
+ *   circle to lift it and let go on My Sadhana to add it; at the centre it
+ *   opens the list, and its dots (one per item) fill as they are done today.
+ *   None of the three can be edited or started; all are sized like Goals, by
  *   the days practised at all in the window, and the sphere never settles on
  *   them.
  *
@@ -79,6 +82,10 @@ const DRIFT_MAX_STEP = 0.25; // s: the longest drift step, so a stall never jump
 // The pencil: its resting centre in stage coordinates (from the top-right
 // corner), its size, and how far above the finger it rides while dragged.
 const PENCIL = { right: 40, top: 32, size: 48, lift: 44 };
+// Long-press a circle this long, without moving, to lift it (to drop on My Sadhana).
+const LIFT_MS = 450;
+const LIFT_SIZE = 76; // pt: the lifted circle, carried above the finger
+const LIFT_RISE = 56; // pt: how far above the finger it rides
 
 interface Touch {
   x: number;
@@ -111,12 +118,33 @@ export interface AbhyasaOrb {
 
 const ABHYASA_ID = "__abhyasa";
 
-/** A circle on the globe: a saved card, or Goals or Abhyasa (no card). */
+/** The My Sadhana circle: your practice list. Not a card. */
+export interface MySadhanaOrb {
+  /** One flag per item in the list: done today. */
+  done: readonly boolean[];
+  onOpen: () => void;
+  /** A circle was lifted and let go on My Sadhana. */
+  onAdd: (card: SadhanaCard) => void;
+}
+
+const MINE_ID = "__my_sadhana";
+
+/** A circle on the globe: a saved card, or Goals, Abhyasa or My Sadhana (no card). */
 interface Item {
   id: string;
   name: string;
   card?: SadhanaCard;
   abhyasa?: true;
+  mine?: true;
+}
+
+/** A circle lifted by a long-press, being carried to My Sadhana. */
+interface Carry {
+  card: SadhanaCard;
+  x: number;
+  y: number;
+  /** My Sadhana's index when the lifted circle is over it. */
+  target: number | null;
 }
 
 /** The pencil while it is being dragged: where it is drawn, and the circle under it. */
@@ -135,6 +163,7 @@ export function SadhanaSphere({
   onEdit,
   goals,
   abhyasa,
+  mine,
 }: {
   cards: readonly SadhanaCard[];
   /** Practice days within the frequency window, by card id. */
@@ -147,6 +176,8 @@ export function SadhanaSphere({
   goals?: GoalsOrb;
   /** The Abhyasa circle, after Goals. */
   abhyasa?: AbhyasaOrb;
+  /** The My Sadhana circle, after Abhyasa. */
+  mine?: MySadhanaOrb;
 }) {
   const accent = useAccent();
   const c = useAppColors();
@@ -158,13 +189,15 @@ export function SadhanaSphere({
 
   const hasGoals = !!goals;
   const hasAbhyasa = !!abhyasa;
+  const hasMine = !!mine;
   const items = useMemo<Item[]>(
     () => [
       ...(hasGoals ? [{ id: GOALS_ID, name: "Goals" }] : []),
       ...(hasAbhyasa ? [{ id: ABHYASA_ID, name: "Abhyasa", abhyasa: true as const }] : []),
+      ...(hasMine ? [{ id: MINE_ID, name: "My Sadhana", mine: true as const }] : []),
       ...cards.map((card) => ({ id: card.id, name: card.name, card })),
     ],
-    [cards, hasGoals, hasAbhyasa],
+    [cards, hasGoals, hasAbhyasa, hasMine],
   );
   const goalsDays = goals?.days ?? 0;
   const itemDays = useCallback(
@@ -186,6 +219,8 @@ export function SadhanaSphere({
   const touched = useRef(false);
   const touch = useRef<Touch | null>(null);
   const pen = useRef<Pen | null>(null);
+  const carry = useRef<Carry | null>(null);
+  const liftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdUntil = useRef(0);
   const raf = useRef<number | null>(null);
   const nap = useRef<ReturnType<typeof setTimeout> | null>(null); // wait before the next drift frame
@@ -202,8 +237,8 @@ export function SadhanaSphere({
     () => mostPractised(items.map((it) => (it.card ? itemDays(it) : null))),
     [items, itemDays],
   );
-  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, abhyasa, best });
-  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, abhyasa, best };
+  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, abhyasa, mine, best });
+  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, abhyasa, mine, best };
 
   // A card removed while gliding to it: forget the glide.
   if (focus.current !== null && focus.current >= points.length) focus.current = null;
@@ -295,6 +330,12 @@ export function SadhanaSphere({
     raf.current = requestAnimationFrame(tick);
   }, [tick]);
 
+  const dropLift = useCallback(() => {
+    if (liftTimer.current !== null) clearTimeout(liftTimer.current);
+    liftTimer.current = null;
+  }, []);
+  useEffect(() => dropLift, [dropLift]);
+
   const halt = useCallback(() => {
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
@@ -358,6 +399,21 @@ export function SadhanaSphere({
           const { locationX: x, locationY: y } = e.nativeEvent;
           touch.current = { x, y, lx: 0, ly: 0, lt: performance.now(), dragging: false };
           vel.current = [0, 0];
+          carry.current = null;
+          dropLift();
+          // Held still on a card long enough: lift it, to carry to My Sadhana.
+          liftTimer.current = setTimeout(() => {
+            liftTimer.current = null;
+            const t = touch.current;
+            const { items: its, points: pts, bases: bs, stage: st, mine: m } = latest.current;
+            if (!t || t.dragging || !m) return;
+            const hit = hitTest(layoutOrbs(R.current, pts, bs, st), t.x, t.y);
+            const card = hit !== null ? its[hit]?.card : undefined;
+            if (!card) return;
+            focus.current = null;
+            carry.current = { card, x: t.x + t.lx, y: t.y + t.ly - LIFT_RISE, target: null };
+            redraw();
+          }, LIFT_MS);
           run();
         },
         onPanResponderMove: (_e, g) => {
@@ -368,9 +424,22 @@ export function SadhanaSphere({
           const now = performance.now();
           t.lx = g.dx;
           t.ly = g.dy;
+          const cr = carry.current;
+          if (cr) {
+            // Carrying a lifted circle: the globe holds still; light up My Sadhana under it.
+            cr.x = t.x + g.dx;
+            cr.y = t.y + g.dy - LIFT_RISE;
+            const { items: its, points: pts, bases: bs, stage: st } = latest.current;
+            const hit = hitTest(layoutOrbs(R.current, pts, bs, st), cr.x, cr.y);
+            cr.target = hit !== null && its[hit]?.mine ? hit : null;
+            t.lt = now;
+            redraw();
+            return;
+          }
           // A tap wobbles a few points; only a real move away from the start is a drag.
           if (!t.dragging && Math.hypot(g.dx, g.dy) > DRAG_SLOP) {
             t.dragging = true;
+            dropLift(); // moved first: a turn, not a lift
             focus.current = null;
             holdUntil.current = 0;
           }
@@ -390,8 +459,19 @@ export function SadhanaSphere({
         onPanResponderRelease: () => {
           const t = touch.current;
           touch.current = null;
+          dropLift();
+          const cr = carry.current;
+          if (cr) {
+            // Let go: on My Sadhana it joins the list; anywhere else nothing happens.
+            carry.current = null;
+            redraw();
+            if (cr.target !== null) latest.current.mine?.onAdd(cr.card);
+            // Hold the globe still, so My Sadhana stays put for the next one.
+            holdUntil.current = performance.now() + HOLD_MS;
+            return run();
+          }
           if (!t) return;
-          const { items: its, points: pts, bases: bs, stage: st, onBegin: begin, goals: g, abhyasa: ab } =
+          const { items: its, points: pts, bases: bs, stage: st, onBegin: begin, goals: g, abhyasa: ab, mine: m } =
             latest.current;
           if (t.dragging) {
             // Held still before letting go: no fling.
@@ -406,6 +486,7 @@ export function SadhanaSphere({
             const it = its[hit];
             if (it?.card) return begin(it.card);
             if (it?.abhyasa) ab?.onOpen();
+            else if (it?.mine) m?.onOpen();
             else g?.onOpen();
             return run();
           }
@@ -415,10 +496,13 @@ export function SadhanaSphere({
         },
         onPanResponderTerminate: () => {
           touch.current = null;
+          carry.current = null;
+          dropLift();
+          redraw();
           run();
         },
       }),
-    [run],
+    [run, redraw, dropLift],
   );
 
   // ── the pencil: drag it onto a circle to edit that circle ───────────────
@@ -462,6 +546,7 @@ export function SadhanaSphere({
           const it = p.target !== null ? latest.current.items[p.target] : undefined;
           if (it?.card) latest.current.onEdit(it.card);
           else if (it?.abhyasa) Alert.alert("Abhyasa stays", "Abhyasa shows your steady practice. Tap it to see it.");
+          else if (it?.mine) Alert.alert("My Sadhana stays", "Tap My Sadhana to see your list and change it.");
           else if (it) Alert.alert("Goals stays", "Tap Goals to change your goals.");
         },
         onPanResponderTerminate: () => {
@@ -479,7 +564,8 @@ export function SadhanaSphere({
   };
 
   const penNow = pen.current;
-  const target = penNow?.target ?? null;
+  const carryNow = carry.current;
+  const target = penNow?.target ?? carryNow?.target ?? null;
   const orbs = box.w > 0 ? layoutOrbs(R.current, points, bases, stage) : [];
   const home = { x: box.w - PENCIL.right, y: PENCIL.top };
   const penAt = penNow ? { x: penNow.x, y: penNow.y } : home;
@@ -501,11 +587,18 @@ export function SadhanaSphere({
           // The labels are laid out once, at LABEL_REF, and scaled with the circle:
           // a new fontSize every frame re-lays the text out, and it steps.
           const k = Math.min(1, o.size / LABEL_REF);
+          let detail: string;
+          if (isTarget) detail = carryNow ? "Let go to add" : card ? "Let go to edit" : "Not editable";
+          else if (card) detail = o.centred ? "Tap to begin" : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`;
+          else if (o.centred) detail = "Tap to open";
+          else if (it.abhyasa) detail = `${abhyasa?.days ?? 0} of ${ABHYASA_SPAN_DAYS} days`;
+          else if (it.mine) detail = mineDetail(mine?.done ?? []);
+          else detail = `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`;
           return (
             <View
               key={it.id}
               pointerEvents="none"
-              testID={card ? `sphere-${card.id}` : it.abhyasa ? "sphere-abhyasa" : "sphere-goals"}
+              testID={card ? `sphere-${card.id}` : it.abhyasa ? "sphere-abhyasa" : it.mine ? "sphere-my-sadhana" : "sphere-goals"}
               style={[
                 styles.orb,
                 {
@@ -525,7 +618,8 @@ export function SadhanaSphere({
               ]}
             >
               {it.abhyasa && abhyasa ? <AbhyasaFill level={abhyasa.level} /> : null}
-              {!card && !it.abhyasa && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
+              {it.mine && mine ? <RimDots size={o.size} done={mine.done} on={accent.bright} off={accent.mid} /> : null}
+              {!card && !it.abhyasa && !it.mine && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
               <View
                 style={[
                   styles.label,
@@ -559,19 +653,7 @@ export function SadhanaSphere({
                     ]}
                     numberOfLines={1}
                   >
-                    {isTarget
-                      ? card
-                        ? "Let go to edit"
-                        : "Not editable"
-                      : !card
-                        ? o.centred
-                          ? "Tap to open"
-                          : it.abhyasa
-                            ? `${abhyasa?.days ?? 0} of ${ABHYASA_SPAN_DAYS} days`
-                            : `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`
-                        : o.centred
-                          ? "Tap to begin"
-                          : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`}
+                    {detail}
                   </Text>
                 ) : null}
               </View>
@@ -579,6 +661,39 @@ export function SadhanaSphere({
           );
         })}
       </View>
+
+      {/* A lifted circle, carried above the finger to My Sadhana. */}
+      {carryNow ? (
+        <View
+          pointerEvents="none"
+          testID="sphere-lifted"
+          style={[
+            styles.orb,
+            {
+              left: carryNow.x - LIFT_SIZE / 2,
+              top: carryNow.y - LIFT_SIZE / 2,
+              width: LIFT_SIZE,
+              height: LIFT_SIZE,
+              borderRadius: LIFT_SIZE / 2,
+              borderWidth: 2,
+              borderColor: accent.bright,
+              backgroundColor: accent.trackOff,
+              shadowColor: accent.bright,
+              shadowOpacity: 0.6,
+              zIndex: 30,
+            },
+          ]}
+        >
+          <Text
+            style={[styles.name, { fontSize: 13, color: c.headerLiteShade }]}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {carryNow.card.name}
+          </Text>
+        </View>
+      ) : null}
 
       {/* The pencil. Outside the stage, with its own touch handling: drag it onto a circle. */}
       {cards.length > 0 ? (
@@ -608,15 +723,56 @@ export function SadhanaSphere({
       ) : null}
 
       <Text style={[styles.hint, { color: bt.label }]}>
-        {penNow?.moved
+        {carryNow
+          ? target !== null
+            ? `Let go to add ${carryNow.card.name} to My Sadhana`
+            : "Carry it onto My Sadhana"
+          : penNow?.moved
           ? target !== null
             ? items[target]?.card
               ? `Let go to edit ${items[target]?.name ?? ""}`
               : `${items[target]?.name ?? "This"} can't be edited here`
             : "Move the pencil onto a circle"
-          : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · drag the pencil onto a circle to edit"}
+          : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · long-press a circle to add it to My Sadhana · drag the pencil onto a circle to edit"}
       </Text>
     </View>
+  );
+}
+
+/** My Sadhana's detail line: how much of the list is done today. */
+function mineDetail(done: readonly boolean[]): string {
+  if (done.length === 0) return "Long-press to add";
+  const n = done.filter(Boolean).length;
+  return n === done.length ? "All done today" : `${n} of ${done.length} done`;
+}
+
+/** My Sadhana's dots: one per item around the rim, clockwise from the top, filled when done today. */
+function RimDots({ size, done, on, off }: { size: number; done: readonly boolean[]; on: string; off: string }) {
+  if (done.length === 0) return null;
+  const d = Math.max(4, size * 0.075);
+  const r = size / 2 - d * 0.9;
+  return (
+    <>
+      {done.map((isDone, i) => {
+        const a = (i / done.length) * Math.PI * 2 - Math.PI / 2;
+        return (
+          <View
+            key={i}
+            style={{
+              position: "absolute",
+              left: size / 2 + r * Math.cos(a) - d / 2,
+              top: size / 2 + r * Math.sin(a) - d / 2,
+              width: d,
+              height: d,
+              borderRadius: d / 2,
+              borderWidth: 1,
+              borderColor: isDone ? on : off,
+              backgroundColor: isDone ? on : "transparent",
+            }}
+          />
+        );
+      })}
+    </>
   );
 }
 

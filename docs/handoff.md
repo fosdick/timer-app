@@ -51,7 +51,8 @@ Pushed to `origin` (github.com/fosdick/timer-app):
 | `dev-sphere-idle-fps` | Sadhana idle drift at 15 fps; labels scale with their circle (idle CPU 77–93% → 2–17% on the simulator) |
 | `dev-sphere-settle` | Drift 1 min, then settle on the most-practised card (canon 9 amended); ~1% CPU once settled |
 | `dev-weekly-goals` | Goals Monday–Sunday, bloom once per goal per week (canon 16, 17); the three idea notes |
-| `dev-abhyasa` | Abhyasa circle + summary; `npm run seed:dev` (simulator only, never bundled) |
+| `dev-abhyasa` | Abhyasa circle + summary (canon 18); `npm run seed:dev` (simulator only, never bundled) |
+| `dev-my-sadhana` | My Sadhana circle: long-press a circle onto it to build the list; a checklist at the centre |
 
 Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 `dev-goals-reward`): the App Store screenshot pipeline, one Meditation shot proven 2026-12-17.
@@ -59,10 +60,13 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 ## Open threads
 
 - **2026-12-20 stack, simulator-tested only, not on the phone:** idle fps, labels, settle,
-  weekly goals, Abhyasa. Jarvis to feel the settle and Abhyasa colours.
+  weekly goals, Abhyasa, My Sadhana. Jarvis to feel the settle, the Abhyasa colours and the
+  long-press to add.
 - **Abhyasa canon:** ratified as canon 18 (2026-12-20).
-- **My Sadhana** ([ideas/my-sadhana.md](ideas/my-sadhana.md)): Claude's suggested answers are in
-  the note, for Jarvis to take or change before any build.
+- **My Sadhana** ([ideas/my-sadhana.md](ideas/my-sadhana.md)): v1 built (checklist, the list
+  stays, ticks clear at midnight). Canon nominee awaiting Jarvis. v2 candidates: play the list
+  straight through; reorder. A circle far back on the sphere can't be tapped (by design), so
+  finding My Sadhana can take a turn of the globe.
 - Dev seed on the simulator: `npm run seed:dev -- <full|half|steady|holiday|beginner|week|clear>`,
   `-- --restore` for the real log. The simulator's "goals celebrated this week" record holds
   all three from seeding, so no bloom there until Monday.
@@ -87,6 +91,8 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
   last 7 days issue ... weekly goals is more of a beginner feature." A goal is met by EITHER
   N days OR minutes × days. The reward shows on the next app open, never at practice end,
   once per goal per week (canon 16, 17).
+- My Sadhana v1 (2026-12-20): "checklist for v1, list stays until i change it." A stopped
+  practice ticks at once, though it is logged only when it closes.
 - Abhyasa = practice days in the last 180 ÷ 180 (option B), 5 min any tab makes a day; dull
   green → deep purple, fixed colours.
 - Stop pauses on Pranayama and Meditation; the button always reads Start, never "Resume".
