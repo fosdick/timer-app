@@ -40,6 +40,7 @@ import {
   mySadhanaDone,
   parseMySadhana,
   pruneMySadhana,
+  moveInMySadhana,
   removeFromMySadhana,
   type MySadhanaList,
 } from "@/assets/data/my-sadhana";
@@ -153,6 +154,7 @@ export default function SadhanaScreen() {
         rows={mineRows}
         onBegin={beginFromList}
         onRemove={mine.removeAt}
+        onMove={mine.move}
         onClear={mine.clear}
         onClose={closeMine}
       />
@@ -300,9 +302,16 @@ function useMySadhana(cards: readonly SadhanaCard[], cardsLoaded: boolean) {
     [commit],
   );
   const removeAt = useCallback((i: number) => commit(removeFromMySadhana(latest.current, i)), [commit]);
+  const move = useCallback(
+    (from: number, to: number) => commit(moveInMySadhana(latest.current, from, to)),
+    [commit],
+  );
   const clear = useCallback(() => commit(emptyMySadhana()), [commit]);
 
-  return useMemo(() => ({ items: list.items, add, removeAt, clear }), [list.items, add, removeAt, clear]);
+  return useMemo(
+    () => ({ items: list.items, add, removeAt, move, clear }),
+    [list.items, add, removeAt, move, clear],
+  );
 }
 
 function useScreenReader(): boolean {

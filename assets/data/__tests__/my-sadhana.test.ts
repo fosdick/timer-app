@@ -3,6 +3,7 @@ import {
   addToMySadhana,
   emptyMySadhana,
   MAX_MY_SADHANA,
+  moveInMySadhana,
   mySadhanaDone,
   mySadhanaNext,
   parseMySadhana,
@@ -48,6 +49,15 @@ describe("My Sadhana: building the list", () => {
     const l = { v: 1 as const, items: ["a", "b", "a"] };
     expect(removeFromMySadhana(l, 2).items).toEqual(["a", "b"]);
     expect(removeFromMySadhana(l, 9)).toBe(l);
+  });
+
+  it("moves an item to a new place, the rest keeping their order", () => {
+    const l = { v: 1 as const, items: ["a", "b", "c", "d"] };
+    expect(moveInMySadhana(l, 0, 2).items).toEqual(["b", "c", "a", "d"]);
+    expect(moveInMySadhana(l, 3, 0).items).toEqual(["d", "a", "b", "c"]);
+    expect(moveInMySadhana(l, 1, 1)).toBe(l);
+    expect(moveInMySadhana(l, 0, 9)).toBe(l);
+    expect(l.items).toEqual(["a", "b", "c", "d"]);
   });
 
   it("drops cards that were deleted from Sadhana", () => {

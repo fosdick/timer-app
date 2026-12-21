@@ -7,10 +7,14 @@
  *   clear at midnight, the list stays until you change it.
  * - Drag a row sideways out of the list to take it out (VoiceOver: the Remove
  *   action). Clear list empties it, after asking.
+ * - Drag a row's grip (≡) up or down to put the list in the order you'll
+ *   practise it (VoiceOver: Move up / Move down). User, 2026-12-21: "it's nice
+ *   to arrange them in the order i want to do them in. it's nice as a part of
+ *   setting up the intention, building the flow in order." 
  * - Adding happens on the sphere: tap My Sadhana so it sticks to the centre,
  *   turn the sphere, long-press a circle, let go on My Sadhana.
  */
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Animated,
@@ -31,6 +35,8 @@ import { useBreathTheme } from "@/components/breath/breath-theme";
 
 /** How far a row is dragged sideways before letting go takes it out. */
 const OUT_DX = 110;
+/** The gap between rows (listContent.gap), part of one row's step when reordering. */
+const ROW_GAP = 8;
 
 export interface MySadhanaRow {
   card: SadhanaCard;
@@ -42,6 +48,7 @@ export function MySadhanaDialog({
   rows,
   onBegin,
   onRemove,
+  onMove,
   onClear,
   onClose,
 }: {
@@ -49,6 +56,7 @@ export function MySadhanaDialog({
   rows: readonly MySadhanaRow[];
   onBegin: (card: SadhanaCard) => void;
   onRemove: (index: number) => void;
+  onMove: (from: number, to: number) => void;
   onClear: () => void;
   onClose: () => void;
 }) {
@@ -57,6 +65,42 @@ export function MySadhanaDialog({
   const c = useAppColors();
   const doneCount = rows.filter((r) => r.done).length;
   const next = rows.findIndex((r) => !r.done);
+
+  // Reordering: the row being dragged by its grip, and where it would land.
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const dragY = useRef(new Animated.Value(0)).current;
+  const step = useRef(56);
+  const count = useRef(rows.length);
+  count.current = rows.length;
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
+  const reorder = useMemo(
+    () => ({
+      start: (from: number) => {
+        dragY.setValue(0);
+        setDrag({ from, to: from });
+      },
+      move: (from: number, dy: number) => {
+        dragY.setValue(dy);
+        const to = Math.max(0, Math.min(count.current - 1, from + Math.round(dy / step.current)));
+        setDrag((d) => (d && d.to !== to ? { from, to } : d));
+      },
+      end: (from: number, dy: number) => {
+        const to = Math.max(0, Math.min(count.current - 1, from + Math.round(dy / step.current)));
+        dragY.setValue(0);
+        setDrag(null);
+        if (to !== from) onMoveRef.current(from, to);
+      },
+    }),
+    [dragY],
+  );
+  /** How far the row at `i` steps aside while another is dragged past it. */
+  const shiftOf = (i: number): number => {
+    if (!drag || i === drag.from) return 0;
+    if (drag.from < drag.to && i > drag.from && i <= drag.to) return -step.current;
+    if (drag.to < drag.from && i >= drag.to && i < drag.from) return step.current;
+    return 0;
+  };
 
   const confirmClear = () =>
     Alert.alert("Clear My Sadhana?", "Takes every practice out of the list.", [
@@ -88,16 +132,27 @@ export function MySadhanaDialog({
               Turn the sphere, long-press a circle and let go on My Sadhana to add it to your list.
             </Text>
           ) : (
-            <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+            <ScrollView
+              style={styles.list}
+              contentContainerStyle={styles.listContent}
+              scrollEnabled={drag === null}
+            >
               {rows.map((r, i) => (
                 <Row
                   // A card can be in the list twice, so the position is part of the key.
                   key={`${i}-${r.card.id}`}
                   index={i}
+                  count={rows.length}
                   row={r}
                   isNext={i === next}
                   onBegin={() => onBegin(r.card)}
                   onRemove={() => onRemove(i)}
+                  onMoveTo={(to) => onMove(i, to)}
+                  reorder={reorder}
+                  lifted={drag?.from === i}
+                  liftY={dragY}
+                  shift={shiftOf(i)}
+                  onHeight={i === 0 ? (h) => (step.current = h + ROW_GAP) : undefined}
                 />
               ))}
             </ScrollView>
@@ -105,7 +160,8 @@ export function MySadhanaDialog({
 
           {rows.length > 0 ? (
             <Text style={[styles.hint, { color: bt.muted }]}>
-              Tap to begin · drag a row aside to take it out · the ticks clear at midnight, the list stays
+              Tap to begin · drag ≡ to set the order · drag a row aside to take it out · the ticks clear at
+              midnight, the list stays
             </Text>
           ) : null}
 
@@ -137,18 +193,38 @@ export function MySadhanaDialog({
   );
 }
 
+interface Reorder {
+  start: (from: number) => void;
+  move: (from: number, dy: number) => void;
+  end: (from: number, dy: number) => void;
+}
+
 function Row({
   index,
+  count,
   row,
   isNext,
   onBegin,
   onRemove,
+  onMoveTo,
+  reorder,
+  lifted,
+  liftY,
+  shift,
+  onHeight,
 }: {
   index: number;
+  count: number;
   row: MySadhanaRow;
   isNext: boolean;
   onBegin: () => void;
   onRemove: () => void;
+  onMoveTo: (to: number) => void;
+  reorder: Reorder;
+  lifted: boolean;
+  liftY: Animated.Value;
+  shift: number;
+  onHeight?: (h: number) => void;
 }) {
   const accent = useAccent();
   const bt = useBreathTheme();
@@ -181,21 +257,65 @@ function Row({
   );
   const fade = dx.interpolate({ inputRange: [-OUT_DX * 1.5, 0, OUT_DX * 1.5], outputRange: [0.3, 1, 0.3] });
 
+  // Rows step aside smoothly while another is dragged past them.
+  const shiftY = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(shiftY, { toValue: shift, duration: 120, useNativeDriver: true }).start();
+  }, [shift, shiftY]);
+
+  // The grip takes the touch at once, so an up/down drag on it reorders
+  // instead of scrolling the list or taking the row out.
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const grip = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => reorder.start(indexRef.current),
+        onPanResponderMove: (_e, g) => reorder.move(indexRef.current, g.dy),
+        onPanResponderRelease: (_e, g) => reorder.end(indexRef.current, g.dy),
+        onPanResponderTerminate: () => reorder.end(indexRef.current, 0),
+      }),
+    [reorder],
+  );
+
+  const a11yActions = [
+    { name: "remove", label: "Remove" },
+    ...(index > 0 ? [{ name: "up", label: "Move up" }] : []),
+    ...(index < count - 1 ? [{ name: "down", label: "Move down" }] : []),
+  ];
+  const onA11yAction = (name: string) => {
+    if (name === "remove") onRemove();
+    else if (name === "up") onMoveTo(index - 1);
+    else if (name === "down") onMoveTo(index + 1);
+  };
+
   return (
-    <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: dx }], opacity: fade }}>
+    <Animated.View
+      {...pan.panHandlers}
+      onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined}
+      style={[
+        { transform: [{ translateX: dx }, { translateY: lifted ? liftY : shiftY }], opacity: fade },
+        lifted && styles.lifted,
+      ]}
+    >
       <Pressable
         testID={`my-sadhana-row-${index}`}
         accessibilityRole="button"
         accessibilityLabel={`${row.done ? "Done: " : ""}Begin ${row.card.name}`}
         accessibilityHint="Swipe up or down to remove it from the list"
         accessibilityState={{ checked: row.done }}
-        accessibilityActions={[{ name: "remove", label: "Remove" }]}
-        onAccessibilityAction={(e) => e.nativeEvent.actionName === "remove" && onRemove()}
+        accessibilityActions={a11yActions}
+        onAccessibilityAction={(e) => onA11yAction(e.nativeEvent.actionName)}
         onPress={onBegin}
         style={({ pressed }) => [
           styles.row,
           { borderColor: isNext ? accent.mid : bt.line },
+          { backgroundColor: bt.bg },
           pressed && { opacity: 0.8, borderColor: accent.bright },
+          lifted && { borderColor: accent.bright },
         ]}
       >
         <View
@@ -222,6 +342,18 @@ function Row({
         <Text style={[styles.begin, { color: isNext ? accent.bright : bt.muted }]}>
           {isNext ? "Next" : row.done ? "Again" : "Begin"}
         </Text>
+        <View
+          {...grip.panHandlers}
+          testID={`my-sadhana-grip-${index}`}
+          style={styles.grip}
+          hitSlop={{ top: 8, bottom: 8, left: 6, right: 10 }}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          {[0, 1, 2].map((k) => (
+            <View key={k} style={[styles.gripLine, { backgroundColor: lifted ? accent.bright : bt.muted }]} />
+          ))}
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -274,6 +406,9 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: "500" },
   detail: { fontSize: 12 },
   begin: { fontSize: 13, letterSpacing: 1 },
+  grip: { width: 28, alignSelf: "stretch", justifyContent: "center", alignItems: "center", gap: 4, marginRight: -4 },
+  gripLine: { width: 18, height: 2, borderRadius: 1 },
+  lifted: { zIndex: 1, shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   hint: { fontSize: 12, lineHeight: 17, textAlign: "center" },
   buttons: { flexDirection: "row", justifyContent: "center", gap: 12, marginTop: 4 },
   button: { borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 26 },

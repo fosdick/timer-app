@@ -49,6 +49,20 @@ export function removeFromMySadhana(list: MySadhanaList, index: number): MySadha
   return { v: 1, items: list.items.filter((_, i) => i !== index) };
 }
 
+/**
+ * Move the item at `from` to `to` (drag to reorder in the checklist). User,
+ * 2026-12-21: "it's nice to arrange them in the order i want to do them in.
+ * it's nice as a part of setting up the intention, building the flow in order."
+ */
+export function moveInMySadhana(list: MySadhanaList, from: number, to: number): MySadhanaList {
+  const n = list.items.length;
+  if (from < 0 || from >= n || to < 0 || to >= n || from === to) return list;
+  const items = [...list.items];
+  const [moved] = items.splice(from, 1);
+  items.splice(to, 0, moved);
+  return { v: 1, items };
+}
+
 /** The list without cards that no longer exist. */
 export function pruneMySadhana(list: MySadhanaList, cardIds: readonly string[]): MySadhanaList {
   const known = new Set(cardIds);
