@@ -141,7 +141,7 @@ behind it, long-press and drop in while pinned, double-tap opens, hold and drag 
   something), dark text on it; it fades less round the back of the sphere.
 - Practice circles: discipline-colour border and a solid tint of it; the list's ticks match.
 
-Nominated for canon (amendment to 19, plus discipline colours on the sphere); not yet ratified.
+Ratified 2026-12-21 ("Yes, ratify both"): amendment to canon 19, and canon 20 (discipline colours on the sphere).
 
 ## Status
 

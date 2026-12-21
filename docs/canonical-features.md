@@ -286,27 +286,29 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   stuck to the middle the larger sphere will orbit as regular to move other circles into view.
   to release the my sadhana the user presses and holds and then drags it free back into the
   orbit."
-- Guard: **contract tests** (`assets/data/__tests__/my-sadhana.test.ts`; "My Sadhana pinned at
+- **Easy to find, and shows what's in it:** a gold gradient fill; one small lettered circle per
+  item round its rim (2–3 letters: initials, or the first three letters of a one-word name), in
+  the item's discipline colour, filled once done today. While it is pinned, circles on the near
+  half of the sphere pass over it, those on the far half behind. User, 2026-12-20: "when the my
+  sadhana circle is stuck to the center have the other circles pass over so they are visible.
+  For the circles inside my sadhana, make then large enough for 2 or 3 letter abrevation so the
+  user knows what's in the my sadhana. give the my sadhana circle a gradient fill. so it's easy
+  to find." Ratified 2026-12-21: "Yes, ratify both".
+- Guard: **contract tests** (`assets/data/__tests__/my-sadhana.test.ts`, including `abbreviate`; "My Sadhana pinned at
   the centre" in `assets/utils/__tests__/sphere.test.ts`: double-tap, release past its edge) +
   manifest for the gestures in `components/sadhana/SadhanaSphere.tsx`.
+
+### 20. Practice circles wear their discipline's colour
+- On the Sadhana sphere each practice circle wears its discipline's colour, matching the goal
+  rings: orange yoga, aqua pranayama, blue meditation (`assets/theme/discipline-colors.ts`). The
+  ticks in the My Sadhana list and its rim circles use the same colours.
+- Provenance: user, 2026-12-20: "let's color code the 3 types of practice circles to match the
+  goals rings." Ratified 2026-12-21: "Yes, ratify both".
+- Guard: manifest (`components/sadhana/SadhanaSphere.tsx`, `MySadhanaDialog.tsx`).
 
 ## Nominees — observed by Claude, NOT yet ratified
 
 Promote with the user's words, or strike.
-
-- **My Sadhana is easy to find and shows what's in it** (amendment to 19). A gold gradient fill;
-  one small lettered circle per item round its rim (2–3 letters: initials, or the first three
-  letters of a one-word name), in the item's discipline colour, filled once done today. While it
-  is pinned, circles on the near half of the sphere pass over it, those on the far half behind.
-  (Provenance: user, 2026-12-20: "when the my sadhana circle is stuck to the center have the
-  other circles pass over so they are visible. For the circles inside my sadhana, make then
-  large enough for 2 or 3 letter abrevation so the user knows what's in the my sadhana. give
-  the my sadhana circle a gradient fill. so it's easy to find.") Guard: `abbreviate` in the
-  my-sadhana contract test + manifest.
-- **Practice circles wear their discipline's colour** on the sphere, matching the goal rings
-  (orange yoga, aqua pranayama, blue meditation; `assets/theme/discipline-colors.ts`), and so do
-  the ticks in the My Sadhana list. (Provenance: user, 2026-12-20: "let's color code the 3 types
-  of practice circles to match the goals rings.") Guard: manifest.
 
 - **App Support stays reachable** — it's an Apple App Store requirement. Lives on the App Settings
   page (header user menu → App Settings), alongside the promo code and purchases. Never remove it.

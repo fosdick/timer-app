@@ -4,7 +4,7 @@ The "mark it" file. **Read this first** at the start of a session; **rewrite it*
 one (see the ritual in `CLAUDE.md`). It holds what is perishable: branch state, what is on the
 phone, open threads. Lasting knowledge goes in the other docs; ideas go in [ideas/](ideas/).
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-21.
 
 ## On Jarvis's phone
 
@@ -81,8 +81,8 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 - The next release: what merges to `main`, release notes, App Store screenshots (full tour
   not yet run).
 - Canon nominees from the goals and resume work, not yet put to Jarvis.
-- Two new nominees to put to Jarvis: the My Sadhana look (amendment to 19) and discipline
-  colours on the sphere's practice circles.
+- My Sadhana look ratified into canon 19, discipline colours on the sphere as canon 20
+  (2026-12-21).
 - Japa resume (the cut-off chant replays whole) is unit-tested but not yet heard on the phone.
 - **Goals dive (2026-12-18), still brainstorming:** split into today's ring plus 7-day beads
   ("I compressed that idea into one"). Clear history and swipe-to-delete are built; Jarvis will
