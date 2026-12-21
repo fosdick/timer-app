@@ -63,4 +63,4 @@ that is not part of the build so we can test without having to use it for 6 mont
 
 On `dev-abhyasa` (2026-12-20): `assets/data/abhyasa.ts` (+ tests),
 `components/sadhana/AbhyasaFill.tsx`, `AbhyasaDialog.tsx`, wired into `SadhanaSphere.tsx` and
-`SadhanaScreen.tsx` (and the VoiceOver list). Canon: nominee, awaiting Jarvis.
+`SadhanaScreen.tsx` (and the VoiceOver list). Canon: 18, ratified 2026-12-20.

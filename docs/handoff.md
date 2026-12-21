@@ -60,7 +60,7 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 
 - **2026-12-20 stack, simulator-tested only, not on the phone:** idle fps, labels, settle,
   weekly goals, Abhyasa. Jarvis to feel the settle and Abhyasa colours.
-- **Abhyasa canon:** nominated, awaiting Jarvis's ratification.
+- **Abhyasa canon:** ratified as canon 18 (2026-12-20).
 - **My Sadhana** ([ideas/my-sadhana.md](ideas/my-sadhana.md)): Claude's suggested answers are in
   the note, for Jarvis to take or change before any build.
 - Dev seed on the simulator: `npm run seed:dev -- <full|half|steady|holiday|beginner|week|clear>`,
