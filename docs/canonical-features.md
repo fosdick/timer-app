@@ -276,7 +276,10 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   release it, **press and hold, then drag it out** past its edge; it goes back to the sphere.
 - The checklist: tap an item to begin it; it ticks once practised today (a stopped practice
   counts at once). The list stays until you change it (drag a row aside, or Clear list); the
-  ticks clear at midnight.
+  ticks clear at midnight. **Drag a row's grip (≡) to set the order you'll practise in**
+  (VoiceOver: Move up / Move down). User, 2026-12-21: "it's nice to arrange them in the order
+  i want to do them in. it's nice as a part of setting up the intention, building the flow in
+  order." Ratified 2026-12-21: "yes ratify it".
 - Provenance: user, 2026-12-20: "the user sits down in the morning with the app and makes a bit
   of a list of what they would like to practice that day"; "it should be limited to existing
   'book marked' circles"; "checklist for v1, list stays until i change it." Ratified
@@ -294,7 +297,8 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   For the circles inside my sadhana, make then large enough for 2 or 3 letter abrevation so the
   user knows what's in the my sadhana. give the my sadhana circle a gradient fill. so it's easy
   to find." Ratified 2026-12-21: "Yes, ratify both".
-- Guard: **contract tests** (`assets/data/__tests__/my-sadhana.test.ts`, including `abbreviate`; "My Sadhana pinned at
+- Guard: **contract tests** (`assets/data/__tests__/my-sadhana.test.ts`, including `abbreviate`
+  and `moveInMySadhana`; "My Sadhana pinned at
   the centre" in `assets/utils/__tests__/sphere.test.ts`: double-tap, release past its edge) +
   manifest for the gestures in `components/sadhana/SadhanaSphere.tsx`.
 
