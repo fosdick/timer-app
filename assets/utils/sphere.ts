@@ -105,6 +105,27 @@ export function nearestToFront(R: Mat3, points: Vec3[]): { index: number; z: num
 /** Below this, the drift has turned every circle away: glide the nearest back. */
 export const RECENTRE_Z = 0.35;
 
+/** How long the sphere drifts, after you arrive or touch it, before it settles. */
+export const SETTLE_MS = 60_000;
+
+/** Whether the drift has run its time and the sphere should settle. */
+export function shouldSettle(sinceWakeMs: number): boolean {
+  return sinceWakeMs >= SETTLE_MS;
+}
+
+/**
+ * The circle the sphere opens and settles on: the most-practised card.
+ * `days[i]` is that circle's practice days, or null for one that is not a
+ * card (Goals), which is never chosen. Ties go to the first. -1 if none.
+ */
+export function mostPractised(days: readonly (number | null)[]): number {
+  let best = -1;
+  days.forEach((d, i) => {
+    if (d !== null && (best < 0 || d > (days[best] as number))) best = i;
+  });
+  return best;
+}
+
 /** How far (radians) the point `p` sits from dead centre under `R`. */
 export function angleFromFront(R: Mat3, p: Vec3): number {
   const v = apply(R, p);

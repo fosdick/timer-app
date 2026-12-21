@@ -135,6 +135,10 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
 ### 9. Sadhana is a sphere, and circle size is frequency
 - Sadhana shows the practices as circles on a turning sphere, NOT as a list. Drag turns it;
   circles swell near the centre and can bleed off the screen edges.
+- A turning sphere: it drifts on its own when you arrive or touch it, then settles with a
+  circle at the centre. It drifts for 1 minute, then glides the most-practised card to the
+  centre and stops there (no slow-down after the glide). Arriving on the tab, coming back to
+  the app, or any touch starts the minute again. Reduce Motion: no drift at all.
 - A circle's size comes from **how often** that practice is done: a frequency measure, NOT
   minutes or total time. Today: distinct days practised within a recent window. The window
   length (14 days) is NOT canon; it is meant to be a user preference.
@@ -145,7 +149,11 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   touch and gets bigger near the center... popular circles stay larger." Days over minutes: "let's
   go with days, not minutes." Ratified the same day with an edit: the 14 days is "a preference
   setting. size is based on some concept of frequency."
+- Amended 2026-12-20 (user): the drift settles, so an idle Sadhana screen does no work.
+  Wording ratified as written above ("wording's good"); "1 minute, most-practised, stop after
+  the glide."
 - Guard: **contract test** (`assets/utils/__tests__/sphere.test.ts`: `baseSize` grows with days;
+  `settle`: one minute, then the most-practised card, never Goals;
   `assets/data/__tests__/practice-log.test.ts`: `practiceDaysByCard` counts days, not
   sessions or minutes) + manifest for the sphere itself.
 

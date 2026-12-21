@@ -45,9 +45,11 @@ import {
   hitTest,
   IDENTITY,
   layoutOrbs,
+  mostPractised,
   type Mat3,
   nearestToFront,
   RECENTRE_Z,
+  shouldSettle,
   sphereRadius,
   spherePoints,
   spin,
@@ -169,8 +171,17 @@ export function SadhanaSphere({
   const live = useRef(false); // tab in view and app active
   const reduceRef = useRef(false);
   reduceRef.current = reduceMotion;
-  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals });
-  latest.current = { items, points, bases, stage, onBegin, onEdit, goals };
+  // Canon 9: the sphere drifts when you arrive or touch it, then settles. Every
+  // wake (run) restarts the minute; settling is the last glide, settled is rest.
+  const wakeAt = useRef(0);
+  const settling = useRef(false);
+  const settled = useRef(false);
+  const best = useMemo(
+    () => mostPractised(items.map((it) => (it.card ? itemDays(it) : null))),
+    [items, itemDays],
+  );
+  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, best });
+  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, best };
 
   // A card removed while gliding to it: forget the glide.
   if (focus.current !== null && focus.current >= points.length) focus.current = null;
@@ -196,7 +207,12 @@ export function SadhanaSphere({
       R.current = g.R;
       if (g.done) {
         focus.current = null;
-        holdUntil.current = now + HOLD_MS; // let it sit still long enough to tap
+        if (settling.current) {
+          settling.current = false;
+          settled.current = true; // the last glide: rest here until woken
+        } else {
+          holdUntil.current = now + HOLD_MS; // let it sit still long enough to tap
+        }
       }
     } else if (Math.abs(vel.current[0]) + Math.abs(vel.current[1]) > 0.02) {
       R.current = spin(R.current, vel.current[0] * dt, vel.current[1] * dt);
@@ -206,14 +222,23 @@ export function SadhanaSphere({
       // holding a circle at the centre; nothing to redraw
       raf.current = live.current ? requestAnimationFrame(tick) : null;
       return;
+    } else if (settled.current) {
+      moving = false; // settled: still until a touch, the tab or the app wakes it
     } else if (!reduceRef.current && pts.length > 0) {
-      // Drift frames are DRIFT_FRAME_MS apart, so allow a longer step than 0.05 s.
-      const ddt = Math.min(DRIFT_MAX_STEP, elapsed);
-      R.current = spin(R.current, DRIFT[0] * ddt, DRIFT[1] * ddt);
-      // Drifted until every circle faces away: bring the nearest one back.
-      const near = nearestToFront(R.current, pts);
-      if (near.z < RECENTRE_Z) focus.current = near.index;
-      else drifting = true;
+      if (shouldSettle(now - wakeAt.current)) {
+        // Drifted its minute: glide the most-practised card in, then rest.
+        const best = latest.current.best;
+        focus.current = best >= 0 ? best : nearestToFront(R.current, pts).index;
+        settling.current = true;
+      } else {
+        // Drift frames are DRIFT_FRAME_MS apart, so allow a longer step than 0.05 s.
+        const ddt = Math.min(DRIFT_MAX_STEP, elapsed);
+        R.current = spin(R.current, DRIFT[0] * ddt, DRIFT[1] * ddt);
+        // Drifted until every circle faces away: bring the nearest one back.
+        const near = nearestToFront(R.current, pts);
+        if (near.z < RECENTRE_Z) focus.current = near.index;
+        else drifting = true;
+      }
     } else {
       moving = false; // still: stop drawing until the next touch
     }
@@ -233,6 +258,10 @@ export function SadhanaSphere({
 
   const run = useCallback(() => {
     if (!live.current) return;
+    // Arriving, touching, a new card: the drift starts its minute again.
+    wakeAt.current = performance.now();
+    settling.current = false;
+    settled.current = false;
     // Waiting out a drift frame: wake now, so a touch answers at once.
     if (nap.current !== null) {
       clearTimeout(nap.current);
@@ -280,13 +309,9 @@ export function SadhanaSphere({
   // Open on the most-practised card (never Goals), until the first touch.
   useEffect(() => {
     if (touched.current || cards.length === 0) return;
-    let best = -1;
-    items.forEach((it, i) => {
-      if (it.card && (best < 0 || itemDays(it) > itemDays(items[best]))) best = i;
-    });
     focus.current = best;
     run();
-  }, [items, cards.length, itemDays, run]);
+  }, [best, cards.length, run]);
 
   // A new card (saved from a tab): glide it into view so it is seen. Cards
   // come after Goals, so the newest is the last circle.

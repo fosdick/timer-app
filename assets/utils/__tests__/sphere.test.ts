@@ -9,7 +9,10 @@ import {
   layoutOrbs,
   type Mat3,
   MIN_TAP_DEPTH,
+  mostPractised,
   nearestToFront,
+  SETTLE_MS,
+  shouldSettle,
   spherePoints,
   sphereRadius,
   spin,
@@ -99,5 +102,27 @@ describe("orb layout and taps", () => {
     expect(hitTest(orbs, 5, 5)).toBeNull();
     const onlyBehind = layoutOrbs(IDENTITY, [[0, 0, -1]], [100], stage);
     expect(hitTest(onlyBehind, stage.cx, stage.cy)).toBeNull();
+  });
+});
+
+// Canon 9: the sphere drifts when you arrive or touch it, then settles with a
+// circle at the centre: the most-practised card, after a minute.
+describe("settle", () => {
+  it("drifts for a minute, then settles", () => {
+    expect(SETTLE_MS).toBe(60_000);
+    expect(shouldSettle(0)).toBe(false);
+    expect(shouldSettle(59_999)).toBe(false);
+    expect(shouldSettle(60_000)).toBe(true);
+  });
+
+  it("settles on the most-practised card, never Goals", () => {
+    expect(mostPractised([null, 2, 7, 3])).toBe(2);
+    expect(mostPractised([null])).toBe(-1);
+    expect(mostPractised([])).toBe(-1);
+  });
+
+  it("breaks ties toward the first card", () => {
+    expect(mostPractised([4, 4, 1])).toBe(0);
+    expect(mostPractised([0, 0])).toBe(0);
   });
 });
