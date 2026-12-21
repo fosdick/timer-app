@@ -8,9 +8,10 @@ Last updated: 2026-12-20.
 
 ## On Jarvis's phone
 
-The build from `dev-history-clear` (918c2ab), installed 2026-12-18: background pauses the
-session log, swipe-to-delete history rows, and the dev Clear history button (DEV_TOOLS on).
-Jarvis will clear history, practise as normal for a few days and check the charts.
+The build from `dev-my-sadhana` (e2eb12e), installed 2026-12-20: everything in the stack below,
+through idle drift at 15 fps, settle, weekly goals, Abhyasa and My Sadhana. DEV_TOOLS is on
+(the dev Clear history button), as in the build before. Jarvis to feel the settle, the Abhyasa
+colours and the long-press onto My Sadhana in a real morning.
 
 ## Branch stack
 
@@ -59,7 +60,7 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 
 ## Open threads
 
-- **2026-12-20 stack, simulator-tested only, not on the phone:** idle fps, labels, settle,
+- **2026-12-20 stack, on the phone since 2026-12-20 evening:** idle fps, labels, settle,
   weekly goals, Abhyasa, My Sadhana. Jarvis to feel the settle, the Abhyasa colours and the
   long-press to add.
 - **Abhyasa canon:** ratified as canon 18 (2026-12-20).
