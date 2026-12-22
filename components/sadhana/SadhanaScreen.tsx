@@ -18,9 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect } from "expo-router";
 import {
-  appendSession,
   emptyLog,
   localDateOf,
   practiceDaysByCard,
@@ -44,7 +42,7 @@ import {
   removeFromMySadhana,
   type MySadhanaList,
 } from "@/assets/data/my-sadhana";
-import { loadOpenSessions, loadPracticeLog } from "@/assets/utils/use-session-log";
+import { usePracticeHistory } from "@/assets/utils/use-practice-history";
 import { SadhanaSphere } from "./SadhanaSphere";
 import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
@@ -113,37 +111,17 @@ export default function SadhanaScreen() {
     },
     [launch],
   );
-  // Re-read the log each time the tab comes into view, so a practice just
-  // finished grows its circle, and when the Goals dialog closes (the log may
-  // have been cleared there).
-  const live = useRef(true);
-  const reload = useCallback(() => {
-    // My Sadhana's ticks also count a practice stopped but not yet logged (still open).
-    Promise.all([loadPracticeLog(), loadOpenSessions()]).then(([logged, open]) => {
-      if (live.current) setLog(open.reduce(appendSession, logged));
-    });
-    loadPracticeLog().then((log) => {
-      if (!live.current) return;
-      const today = localDateOf(new Date());
-      setDays(practiceDaysByCard(log, today, span));
-      setPracticeDays(recentSummary(log, today, span).days);
-      setLastWeek(totalsByKind(log, today, goalWeekSpan(today)));
-      setAbhyasa(abhyasaSummary(log, today));
-    });
-  }, [span]);
-  useFocusEffect(
-    useCallback(() => {
-      live.current = true;
-      reload();
-      return () => {
-        live.current = false;
-      };
-    }, [reload]),
-  );
-  const closeGoals = useCallback(() => {
-    setGoalsOpen(false);
-    reload();
-  }, [reload]);
+  // Kept current while the tab is in view, so a practice just finished (or
+  // stopped) grows its circle and counts toward the goals, Abhyasa and the ticks.
+  usePracticeHistory(setLog);
+  useEffect(() => {
+    const today = localDateOf(new Date());
+    setDays(practiceDaysByCard(log, today, span));
+    setPracticeDays(recentSummary(log, today, span).days);
+    setLastWeek(totalsByKind(log, today, goalWeekSpan(today)));
+    setAbhyasa(abhyasaSummary(log, today));
+  }, [log, span]);
+  const closeGoals = useCallback(() => setGoalsOpen(false), []);
   const closeAbhyasa = useCallback(() => setAbhyasaOpen(false), []);
   const dialog = (
     <>

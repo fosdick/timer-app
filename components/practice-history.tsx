@@ -1,6 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useFocusEffect } from "expo-router";
 import { Swipeable } from "react-native-gesture-handler";
 
 import {
@@ -15,7 +14,8 @@ import {
   type KindTotal,
 } from "@/assets/data/practice-log";
 import { goalProgress, goalSec, goalWeekSpan, type PracticeGoals } from "@/assets/data/practice-goals";
-import { deletePracticeSession, loadPracticeLog } from "@/assets/utils/use-session-log";
+import { usePracticeHistory } from "@/assets/utils/use-practice-history";
+import { deletePracticeSession } from "@/assets/utils/use-session-log";
 import { useAccent, useAppColors, useUserPreferences } from "@/components/user-preferences-context";
 import { useBreathTheme } from "@/components/breath/breath-theme";
 import { DISCIPLINE_COLORS } from "@/assets/theme/discipline-colors";
@@ -26,8 +26,8 @@ const PAGE = 30;
  * Practice history: a list of logged sessions, newest first and
  * grouped by day, under a one-line summary over the frequency window chosen
  * above it (default 14 days) and a bar per tab over this week (Monday to Sunday), the span
- * the goals use. Reloads each time the screen comes into focus, so a session
- * just finished shows up. Swipe a row left for Delete, as on the Paces list
+ * the goals use. Kept current while the screen is open, so a session just
+ * finished (or stopped) shows up. Swipe a row left for Delete, as on the Paces list
  * (Jarvis, 2026-12-18: "swipe it left with the delete button like the apple
  * standard we use already"); VoiceOver gets the same as a row action.
  */
@@ -39,15 +39,7 @@ export function PracticeHistory() {
   const [limit, setLimit] = useState(PAGE);
   const { frequencyWindowDays: span, practiceGoals } = useUserPreferences().prefs;
 
-  useFocusEffect(
-    useCallback(() => {
-      let live = true;
-      loadPracticeLog().then((l) => live && setLog(l));
-      return () => {
-        live = false;
-      };
-    }, []),
-  );
+  usePracticeHistory(setLog);
 
   const today = localDateOf(new Date());
   const days = useMemo(() => historyByDay(log, today, limit), [log, today, limit]);

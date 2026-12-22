@@ -14,7 +14,12 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View 
 
 import { emptyLog, localDateOf, totalsByKind, type PracticeLog } from "@/assets/data/practice-log";
 import { goalWeekSpan } from "@/assets/data/practice-goals";
-import { clearPracticeLog, loadPracticeLog, restorePracticeLog } from "@/assets/utils/use-session-log";
+import {
+  clearPracticeLog,
+  loadPracticeHistory,
+  restorePracticeLog,
+  subscribePracticeLog,
+} from "@/assets/utils/use-session-log";
 import { DEV_TOOLS } from "@/constants/dev-tools";
 import { PracticeGoals } from "@/components/practice-goals";
 import { KindBars } from "@/components/practice-history";
@@ -30,13 +35,20 @@ export function GoalsDialog({ visible, onClose }: { visible: boolean; onClose: (
   const goals = useUserPreferences().prefs.practiceGoals;
   const [log, setLog] = useState<PracticeLog>(emptyLog());
 
-  // Fresh each time it opens, so a practice just finished counts.
+  // Fresh each time it opens and kept current while open, so a practice just finished counts.
   useEffect(() => {
     if (!visible) return;
     let live = true;
-    loadPracticeLog().then((l) => live && setLog(l));
+    const reload = () => {
+      loadPracticeHistory()
+        .then((l) => live && setLog(l))
+        .catch(() => undefined);
+    };
+    reload();
+    const unsubscribe = subscribePracticeLog(reload);
     return () => {
       live = false;
+      unsubscribe();
     };
   }, [visible]);
 

@@ -712,6 +712,19 @@ export default function YogaView() {
     }
   };
 
+  // Finish: a stopped practice is over. It is logged as completed and the timer
+  // goes back to the start. User, 2026-12-22: "if yoga needs a start / pause /
+  // finished button feature I think I can live with that."
+  const handleFinish = () => {
+    cancelHalfwayPauseAndStop();
+    sessionLog.end(true);
+    if (isManualMode) {
+      setTimeRemaining(initialTotalTime);
+    } else if (selectedFlow) {
+      initializeFirstPose(selectedFlow);
+    }
+  };
+
   const handleSelectDifferentFlow = () => {
     setShowPauseOverlay(false);
     cancelHalfwayPauseAndStop();
@@ -763,8 +776,8 @@ export default function YogaView() {
   // the start bell, as a fresh Start does). Like any pace choice it becomes the
   // tab's current settings; no saved pace is marked active.
   // Practice log: Start → Stop is a pause (state is kept), so a yoga session runs
-  // across pauses and transitions until it sits idle for ten minutes, the flow
-  // completes, or the user stops from the pause menu. Each finished hold counts.
+  // across pauses and transitions until the user presses Finish, it sits idle for
+  // ten minutes, or the flow completes. Each finished hold counts.
   // The breath sound: one breath per loop, for as long as the session is on.
   useAmbience(getYogaBreathSound(breathSound).asset, isRunning || isAutoTimerPaused || isInTransition);
 
@@ -1103,6 +1116,9 @@ export default function YogaView() {
         ? "Resume"
         : "Start";
 
+  // Stopped with the session still open: offer Finish beside Resume.
+  const canFinish = startStopLabel !== "Stop" && sessionLog.isOpen;
+
   return (
     <View style={screenStyles.contentContainer}>
       {/* Hamburger button — manual mode only, absolute top-left */}
@@ -1298,8 +1314,8 @@ export default function YogaView() {
         </Text>
       </View>
 
-      {/* Start/Stop/Resume button */}
-      <View style={screenStyles.buttonContainer}>
+      {/* Start/Stop/Resume button, with Finish once stopped */}
+      <View style={[screenStyles.buttonContainer, styles.buttonRow]}>
         <TouchableOpacity testID="yoga-start-stop" activeOpacity={0.7} onPress={handleStartStop}>
           <View>
             <Text style={[TimerStyles.startButton, startStopLabel !== "Start" && TimerStyles.startButtonEngaged]}>
@@ -1307,6 +1323,20 @@ export default function YogaView() {
             </Text>
           </View>
         </TouchableOpacity>
+        {canFinish ? (
+          <TouchableOpacity
+            testID="yoga-finish"
+            activeOpacity={0.7}
+            onPress={handleFinish}
+            accessibilityRole="button"
+            accessibilityLabel="Finish"
+            accessibilityHint="Ends this practice and adds it to your history"
+          >
+            <View>
+              <Text style={TimerStyles.startButton}>Finish</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Flow Select Modal */}
@@ -1470,6 +1500,7 @@ interface YogaViewStyles {
   hamburgerContainer: ViewStyle;
   flowContentArea: ViewStyle;
   bottomSection: ViewStyle;
+  buttonRow: ViewStyle;
 
   // Timer
   timerLabel: TextStyle;
@@ -1550,6 +1581,12 @@ const makeStyles = (
   },
   bottomSection: {
     marginTop: "auto",
+  },
+  buttonRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 12,
   },
 
   // Timer Styles

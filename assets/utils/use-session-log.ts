@@ -16,15 +16,22 @@
  * a force-quit still gets logged (up to the last save) on the next launch,
  * by flushPendingSessions() in the tab layout.
  *
+ * Every write announces itself (subscribePracticeLog), so the screens that show
+ * the log stay current while the app is open; they read it through
+ * loadPracticeHistory(), which counts a stopped-but-open session too
+ * (Jarvis, 2026-12-22: the history "do not update when the sessions are done
+ * unless the app is closed").
+ *
  * The record format and the bookkeeping are pure: assets/data/practice-log.ts.
  */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   appendSession,
   bumpCount,
   closeSession,
+  IDLE_CLOSE_MS,
   isStale,
   mergeLogs,
   openSession,
@@ -53,6 +60,46 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
   return next;
 }
 
+// Screens showing the log hear about every change to it, open sessions included.
+const listeners = new Set<() => void>();
+export function subscribePracticeLog(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+const announce = () => [...listeners].forEach((fn) => fn());
+
+// Deleting a session that is still open must also drop the tab's live copy, or
+// it would be logged again when it closes. null = every open session.
+const discarders = new Set<(id: string | null) => void>();
+const openId = (s: OpenSession) => `${s.kind}-${s.startedAtMs}`;
+const KINDS = ["yoga", "breath", "meditation"] as const;
+
+/** Drop the saved copy of open session `id` (null = all). Call inside the queue. */
+async function dropPending(id: string | null): Promise<void> {
+  for (const kind of KINDS) {
+    if (id !== null) {
+      const raw = await AsyncStorage.getItem(pendingKey(kind));
+      if (!raw || openId((JSON.parse(raw) as { session: OpenSession }).session) !== id) continue;
+    }
+    await AsyncStorage.removeItem(pendingKey(kind));
+  }
+}
+
+/**
+ * The log as the user should see it: everything logged, plus sessions stopped
+ * but still open. Read through the queue, so a write in progress is never seen
+ * half done.
+ */
+export function loadPracticeHistory(): Promise<PracticeLog> {
+  return enqueue(readHistory);
+}
+async function readHistory(): Promise<PracticeLog> {
+  const [logged, open] = await Promise.all([loadPracticeLog(), loadOpenSessions()]);
+  return open.reduce(appendSession, logged);
+}
+
 export async function loadPracticeLog(): Promise<PracticeLog> {
   try {
     const raw = await AsyncStorage.getItem(PRACTICE_LOG_KEY);
@@ -62,20 +109,26 @@ export async function loadPracticeLog(): Promise<PracticeLog> {
   }
 }
 
-/** Delete one logged session; resolves to the log as it now stands. */
+/** Delete one session, logged or still open; resolves to the history as it now stands. */
 export function deletePracticeSession(id: string): Promise<PracticeLog> {
+  discarders.forEach((fn) => fn(id));
   return enqueue(async () => {
     const log = removeSession(await loadPracticeLog(), id);
     await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(log));
-    return log;
+    await dropPending(id);
+    announce();
+    return readHistory();
   });
 }
 
 /** Dev testing aid: empty the log; resolves to what was there, for Undo. */
 export function clearPracticeLog(): Promise<PracticeLog> {
+  discarders.forEach((fn) => fn(null));
   return enqueue(async () => {
-    const was = await loadPracticeLog();
+    const was = await readHistory();
     await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(parseLog(null)));
+    await dropPending(null);
+    announce();
     return was;
   });
 }
@@ -85,6 +138,7 @@ export function restorePracticeLog(back: PracticeLog): Promise<PracticeLog> {
   return enqueue(async () => {
     const log = mergeLogs(await loadPracticeLog(), back);
     await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(log));
+    announce();
     return log;
   });
 }
@@ -97,25 +151,27 @@ function record(s: OpenSession, atMs: number, finished: boolean): Promise<void> 
       await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(appendSession(log, rec)));
     }
     await AsyncStorage.removeItem(pendingKey(s.kind));
+    announce();
   }).catch(() => undefined);
 }
 
 function savePending(s: OpenSession, atMs: number): void {
-  void enqueue(() => AsyncStorage.setItem(pendingKey(s.kind), JSON.stringify({ session: s, savedAtMs: atMs }))).catch(
-    () => undefined,
-  );
+  void enqueue(async () => {
+    await AsyncStorage.setItem(pendingKey(s.kind), JSON.stringify({ session: s, savedAtMs: atMs }));
+    announce();
+  }).catch(() => undefined);
 }
 
 /**
  * The sessions still open (pending), each as the record it would become if it
  * closed now, without logging them. A practice that was stopped stays open
- * (it may be resumed) until it is reset or idle for IDLE_CLOSE_MS; My Sadhana
- * counts it as done meanwhile. Same id as the record it becomes, so merging
+ * (it may be resumed) until it is finished, reset or idle for IDLE_CLOSE_MS; the
+ * history, goals, Abhyasa and My Sadhana count it meanwhile. Same id as the record it becomes, so merging
  * with appendSession never counts it twice.
  */
 export async function loadOpenSessions(): Promise<PracticeSession[]> {
   const out: PracticeSession[] = [];
-  for (const kind of ["yoga", "breath", "meditation"] as const) {
+  for (const kind of KINDS) {
     try {
       const raw = await AsyncStorage.getItem(pendingKey(kind));
       if (!raw) continue;
@@ -134,7 +190,7 @@ export async function loadOpenSessions(): Promise<PracticeSession[]> {
  * Called once at launch from the tab layout, before any tab can open a session.
  */
 export function flushPendingSessions(): void {
-  (["yoga", "breath", "meditation"] as const).forEach(flushPending);
+  KINDS.forEach(flushPending);
 }
 
 function flushPending(kind: PracticeKind): void {
@@ -148,6 +204,7 @@ function flushPending(kind: PracticeKind): void {
     if (rec) {
       const log = await loadPracticeLog();
       await AsyncStorage.setItem(PRACTICE_LOG_KEY, JSON.stringify(appendSession(log, rec)));
+      announce();
     }
   }).catch(() => undefined);
 }
@@ -164,10 +221,13 @@ export interface SessionLog {
   count: (key: string) => void;
   /** End the open session now (e.g. a yoga flow completed, or the user reset). */
   end: (finished: boolean) => void;
+  /** A session is open: running, or stopped and not yet finished. */
+  isOpen: boolean;
 }
 
 export function useSessionLog(kind: PracticeKind, { active, finished, atRest, meta }: SessionSignals): SessionLog {
   const open = useRef<OpenSession | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const metaRef = useRef(meta);
   metaRef.current = meta;
 
@@ -175,8 +235,21 @@ export function useSessionLog(kind: PracticeKind, { active, finished, atRest, me
     const s = open.current;
     if (!s) return;
     open.current = null;
+    setIsOpen(false);
     const now = Date.now();
     void record(pauseSession(s, now), now, done);
+  }, []);
+
+  useEffect(() => {
+    const discard = (id: string | null) => {
+      if (!open.current || (id !== null && openId(open.current) !== id)) return;
+      open.current = null;
+      setIsOpen(false);
+    };
+    discarders.add(discard);
+    return () => {
+      discarders.delete(discard);
+    };
   }, []);
 
   const count = useCallback((key: string) => {
@@ -190,6 +263,7 @@ export function useSessionLog(kind: PracticeKind, { active, finished, atRest, me
     if (active) {
       if (!open.current) {
         open.current = openSession(kind, metaRef.current(), now);
+        setIsOpen(true);
         savePending(open.current, now);
       } else if (open.current.activeSinceMs === null) {
         open.current = resumeSession(open.current, now);
@@ -202,6 +276,16 @@ export function useSessionLog(kind: PracticeKind, { active, finished, atRest, me
     if (finished) end(true);
     else if (atRest && !active) end(false);
   }, [active, finished, atRest, kind, end]);
+
+  // Stopped and left alone with the app open: close it once it has been idle
+  // IDLE_CLOSE_MS. Without this it stayed open until the app was next closed.
+  useEffect(() => {
+    if (active || !isOpen) return;
+    const id = setTimeout(() => {
+      if (open.current && isStale(open.current, Date.now())) end(false);
+    }, IDLE_CLOSE_MS + 500);
+    return () => clearTimeout(id);
+  }, [active, isOpen, end]);
 
   // While running, refresh the pending copy so a kill loses at most ~30 s.
   useEffect(() => {
@@ -240,5 +324,5 @@ export function useSessionLog(kind: PracticeKind, { active, finished, atRest, me
   // Leaving the screen for good ends the session.
   useEffect(() => () => end(false), [end]);
 
-  return { count, end };
+  return { count, end, isOpen };
 }
