@@ -140,6 +140,18 @@ describe("My Sadhana pinned at the centre", () => {
     expect(isDoubleTap(1000, 1000 + DOUBLE_TAP_MS + 1)).toBe(false);
   });
 
+  it("leaves the centre to the circle in front of it (its own place on the globe doesn't count)", () => {
+    const st = { cx: 200, cy: 300, rad: 150, scale: 1 };
+    const pts: [number, number, number][] = [
+      [0, 0, 1], // My Sadhana's own place
+      [0.1, 0, Math.sqrt(1 - 0.01)],
+    ];
+    expect(layoutOrbs(IDENTITY, pts, [100, 100], st).find((o) => o.centred)?.index).toBe(0);
+    const pinned = layoutOrbs(IDENTITY, pts, [100, 100], st, 0);
+    expect(pinned.map((o) => o.index)).toEqual([1]);
+    expect(pinned[0].centred).toBe(true);
+  });
+
   it("is drawn the size of a circle at dead centre", () => {
     const st = { cx: 200, cy: 300, rad: 150, scale: 1 };
     const front = layoutOrbs(IDENTITY, [[0, 0, 1]], [100], st)[0];

@@ -94,6 +94,12 @@ const DRIFT_MAX_STEP = 0.25; // s: the longest drift step, so a stall never jump
 const PENCIL = { right: 40, top: 32, size: 48, lift: 44 };
 // Long-press a circle this long, without moving, to lift it (to drop on My Sadhana).
 const LIFT_MS = 450;
+// TRIAL (Jarvis, 2026-12-22): "if the my sadhana is stuck in the center let's
+// allow the other circles to keep their tap feature working." While My Sadhana is
+// pinned, a tap brings another circle forward over it, and a tap on that one
+// opens or begins it. Set to false to go back: taps on other circles do nothing
+// while it is pinned.
+const PINNED_TAPS: boolean = true;
 const LIFT_SIZE = 76; // pt: the lifted circle, carried above the finger
 const LIFT_RISE = 56; // pt: how far above the finger it rides
 
@@ -240,6 +246,7 @@ export function SadhanaSphere({
   const pinned = useRef(false);
   const pinOnArrive = useRef(false);
   const lastMineTap = useRef<number | null>(null);
+  const lastGlideTap = useRef<number | null>(null); // a tap that brought a circle forward
   const liftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdUntil = useRef(0);
   const raf = useRef<number | null>(null);
@@ -268,13 +275,13 @@ export function SadhanaSphere({
     return L.mineIndex >= 0 ? centreSize(L.bases[L.mineIndex] ?? 0, L.stage) : 0;
   }, []);
   /** The circle under (x, y): pinned My Sadhana first, then the globe without it. */
-  // Circles pass over pinned My Sadhana. A tap (double-tap) or a drop on it
-  // still finds My Sadhana; a long-press or the pencil finds the circle on top.
+  // Circles pass over pinned My Sadhana. A drop on it still finds My Sadhana;
+  // a long-press, the pencil or (PINNED_TAPS) a tap finds the circle on top.
   const hitAt = useCallback(
     (x: number, y: number, cardFirst = false): number | null => {
       const L = latest.current;
       if (pinned.current && L.mineIndex >= 0) {
-        const orbs = layoutOrbs(R.current, L.points, L.bases, L.stage).filter((o) => o.index !== L.mineIndex);
+        const orbs = layoutOrbs(R.current, L.points, L.bases, L.stage, L.mineIndex);
         if (cardFirst) {
           // Only circles on the near half are drawn over it.
           const over = hitTest(
@@ -558,7 +565,7 @@ export function SadhanaSphere({
             if (performance.now() - t.lt > 80) vel.current = [0, 0];
             return run();
           }
-          const hit = hitAt(t.x, t.y);
+          const hit = hitAt(t.x, t.y, PINNED_TAPS);
           if (hit === null) return run();
           if (hit === mi) {
             if (pinned.current) {
@@ -579,9 +586,13 @@ export function SadhanaSphere({
             lastMineTap.current = null;
             return run();
           }
-          // My Sadhana holds the centre: other circles are only for dropping in.
-          if (pinned.current) return run();
-          const orbs = layoutOrbs(R.current, pts, bs, st);
+          lastMineTap.current = null;
+          // Trial off: My Sadhana holds the centre, other circles are only for dropping in.
+          if (pinned.current && !PINNED_TAPS) return run();
+          // A double-tap meant for My Sadhana can land on a circle passing over it:
+          // the first tap brings that circle forward, the second must not start it.
+          if (pinned.current && isDoubleTap(lastGlideTap.current, performance.now())) return run();
+          const orbs = layoutOrbs(R.current, pts, bs, st, pinned.current ? mi : -1);
           if (orbs.find((o) => o.index === hit)?.centred) {
             focus.current = null;
             const it = its[hit];
@@ -592,6 +603,8 @@ export function SadhanaSphere({
           }
           vel.current = [0, 0];
           focus.current = hit;
+          pinOnArrive.current = false;
+          lastGlideTap.current = performance.now();
           run();
         },
         onPanResponderTerminate: () => {
@@ -666,12 +679,12 @@ export function SadhanaSphere({
   const carryNow = carry.current;
   const target = penNow?.target ?? carryNow?.target ?? null;
   const isPinned = pinned.current && mineIndex >= 0;
-  // Pinned My Sadhana is drawn on its own, above the globe; nothing behind it is "centred".
+  // Pinned My Sadhana is drawn on its own, in the middle of the globe.
   const orbs =
     box.w > 0
-      ? layoutOrbs(R.current, points, bases, stage)
-          .filter((o) => !(isPinned && o.index === mineIndex))
-          .map((o) => (isPinned ? { ...o, centred: false } : o))
+      ? layoutOrbs(R.current, points, bases, stage, isPinned ? mineIndex : -1).map((o) =>
+          isPinned && !PINNED_TAPS ? { ...o, centred: false } : o,
+        )
       : [];
   const unpinning = carryNow?.unpin ? carryNow : null;
   const pinOrb =
@@ -889,7 +902,9 @@ export function SadhanaSphere({
               : `${items[target]?.name ?? "This"} can't be edited here`
             : "Move the pencil onto a circle"
           : isPinned
-            ? "Turn the sphere · hold a circle and drop it on My Sadhana · double-tap to open · hold My Sadhana and drag it out to release"
+            ? PINNED_TAPS
+              ? "Tap a circle to bring it forward, again to open it · hold a circle and drop it on My Sadhana · double-tap My Sadhana to open · hold it and drag it out to release"
+              : "Turn the sphere · hold a circle and drop it on My Sadhana · double-tap to open · hold My Sadhana and drag it out to release"
             : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · tap My Sadhana to keep it at the centre · drag the pencil onto a circle to edit"}
       </Text>
     </View>

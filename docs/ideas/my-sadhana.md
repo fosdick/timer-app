@@ -143,6 +143,17 @@ behind it, long-press and drop in while pinned, double-tap opens, hold and drag 
 
 Ratified 2026-12-21 ("Yes, ratify both"): amendment to canon 19, and canon 20 (discipline colours on the sphere).
 
+## Trial: other circles stay tappable while it is pinned (2026-12-22)
+
+> if the my sadhana is stuck in the center let's allow the other circles to keep their tap feature
+> working. so for instance if goals is centered tapping will open goals. almost like the my sadhana
+> could be there all the time. currious how this will work in practice so let's try it but make sure
+> we can roll back if needed.
+
+- Tap a circle: it comes forward, over My Sadhana. Tap it again there: it opens or begins.
+- Turn the sphere to uncover My Sadhana. Double-tap, drop-in and hold-to-release are unchanged.
+- To roll back: `PINNED_TAPS = false` in `components/sadhana/SadhanaSphere.tsx`. Not canon yet.
+
 ## Status
 
 Built for v1. Canon 19, ratified 2026-12-20.

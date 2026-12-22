@@ -186,14 +186,15 @@ const CENTRED_Z = 0.93; // within about 21° of dead centre
 /**
  * Where each circle sits this frame, painted back to front. `bases` are the
  * unscaled `baseSize` of each circle. Circles shrink and fade towards the far
- * side and swell near the centre of the screen.
+ * side and swell near the centre of the screen. `skip` leaves one circle out
+ * (My Sadhana while pinned: it is not on the globe, so it can't be the front one).
  */
-export function layoutOrbs(R: Mat3, points: Vec3[], bases: number[], stage: Stage): Orb[] {
+export function layoutOrbs(R: Mat3, points: Vec3[], bases: number[], stage: Stage, skip = -1): Orb[] {
   let front = -1;
   let bestZ = -2;
   const proj = points.map((p, i) => {
     const v = apply(R, p);
-    if (v[2] > bestZ) {
+    if (i !== skip && v[2] > bestZ) {
       bestZ = v[2];
       front = i;
     }
@@ -217,6 +218,7 @@ export function layoutOrbs(R: Mat3, points: Vec3[], bases: number[], stage: Stag
         centred: i === front && v[2] > CENTRED_Z,
       };
     })
+    .filter((o) => o.index !== skip)
     .sort((a, b) => a.depth - b.depth);
 }
 
