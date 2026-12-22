@@ -23,6 +23,7 @@ import { useBreathTimer } from "@/assets/utils/use-breath-timer";
 import { useAmbience } from "@/assets/utils/use-ambience";
 import { getYogaBreathSound } from "@/assets/data/yoga-breath-sounds";
 import { useReportActiveTimer } from "@/components/active-timer-context";
+import { PostSessionTransition } from "@/components/PostSessionTransition";
 import { useSadhanaRequest } from "@/components/sadhana/sadhana-launch";
 import { SaveToSadhanaButton } from "@/components/sadhana/SaveToSadhanaButton";
 import { sadhanaBreathPattern, sadhanaBreathTotalSec, type BreathSetup } from "@/assets/data/sadhana";
@@ -204,27 +205,35 @@ export default function BreathScreen() {
   // the inhale: it starts with the session, and after a pause it waits for the
   // next inhale click rather than starting mid-breath.
   const [breathSoundOn, setBreathSoundOn] = useState(false);
+  // The practice has ended (and is logged) and the screen is resting on black,
+  // its sound still playing, until it is touched: PostSessionTransition.
+  const [resting, setResting] = useState(false);
+  const endRest = useCallback(() => setResting(false), []);
   const timer = useBreathTimer(pattern, effectiveTotalSec, {
     onClick: (c) => {
       if (natural) return; // a plain countdown: no clicks
       if (c.kind === "inhale") setBreathSoundOn(true);
       getClickSound(clickId).play();
     },
-    onFinish: () => playEndChime(),
+    onFinish: () => {
+      playEndChime();
+      setResting(true);
+    },
     // Downbeat snap on each count during inhale/exhale, when enabled for this
     // pattern. undefined disables the per-count work entirely in the hook.
     onDownbeat: downbeatActive ? () => getClickSound(downbeatId).play() : undefined,
   });
 
-  useAmbience(getAmbience(ambienceId).asset, timer.isRunning);
+  const sounding = timer.isRunning || resting;
+  useAmbience(getAmbience(ambienceId).asset, sounding);
   useEffect(() => {
-    if (!timer.isRunning) setBreathSoundOn(false);
+    if (!sounding) setBreathSoundOn(false);
     else if (timer.view.cycleElapsed < 0.3) setBreathSoundOn(true); // starting on an inhale
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on start / stop
-  }, [timer.isRunning]);
+  }, [sounding]);
   useAmbience(
     pattern.breathSound ? getYogaBreathSound(pattern.breathSound).asset : null,
-    timer.isRunning && breathSoundOn,
+    sounding && breathSoundOn,
   );
 
   // Practice log: the sequence itself is the session (the count-in isn't);
@@ -257,6 +266,7 @@ export default function BreathScreen() {
   const [countIn, setCountIn] = useState<number | null>(null);
   const countInRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const active = timer.isRunning || countIn !== null;
+  const engaged = active || resting; // the setup stays away until the rest is over
 
   const stopCountIn = () => {
     if (countInRef.current) {
@@ -302,6 +312,7 @@ export default function BreathScreen() {
         }
         setCountIn(null);
         stopTimer();
+        setResting(false);
         setSadhana(null); // a card's settings end when you leave the tab
       },
       [stopTimer],
@@ -340,11 +351,11 @@ export default function BreathScreen() {
   // Slide the counts overlay down on Start (active), back up on Stop.
   useEffect(() => {
     Animated.timing(slide, {
-      toValue: active ? SCREEN_H : 0,
+      toValue: engaged ? SCREEN_H : 0,
       duration: 260,
       useNativeDriver: true,
     }).start();
-  }, [active, slide]);
+  }, [engaged, slide]);
 
   const onPressStartStop = () => {
     if (countIn !== null) {
@@ -508,7 +519,7 @@ export default function BreathScreen() {
       {/* Round N of M directly under the total time — but only once a session is
           underway (running or counting in). Hidden while idle so the setup menu
           has the full height. */}
-      {active && rounds ? <RoundsIndicator current={rounds.current} total={rounds.total} /> : null}
+      {engaged && rounds ? <RoundsIndicator current={rounds.current} total={rounds.total} /> : null}
 
       {/* Center region: the live breathe display, with the counts slide-up over
           it. The overlay anchors to the top of the controls (its bottom = the
@@ -522,14 +533,14 @@ export default function BreathScreen() {
       >
         <BreathStageCenter
           view={timer.view}
-          isRunning={timer.isRunning}
+          isRunning={sounding}
           metronome={metro}
           natural={natural}
           countIn={countIn}
           tier={tier}
         />
         <Animated.View
-          pointerEvents={active ? "none" : "auto"}
+          pointerEvents={engaged ? "none" : "auto"}
           style={[styles.countsOverlay, { transform: [{ translateY: slide }] }]}
         >
           <ScrollView
@@ -572,7 +583,7 @@ export default function BreathScreen() {
           the Meditation tab, and returns on Stop. It leaves the layout rather
           than fading in place: kept, its height squeezed the stage so the
           lotus and the Inhale / Exhale label were clipped. */}
-      {!compact && !active && (
+      {!compact && !engaged && (
         <View testID="breath-controls" style={styles.controls}>
           {patternPicker}
           {soundOptions}
@@ -628,8 +639,9 @@ export default function BreathScreen() {
           onCancel={() => setShowPicker(false)}
         />
       )}
+      <PostSessionTransition active={resting} onDone={endRest} />
       <SaveToSadhanaButton
-        hidden={active}
+        hidden={engaged}
         card={() => ({
           name: pattern.name,
           tab: "breath",

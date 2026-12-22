@@ -56,6 +56,7 @@ import { getTimeParts } from "@/assets/utils/format-time";
 import { playEndChime, playStart } from "@/assets/utils/sounds";
 import { useSessionLog } from "@/assets/utils/use-session-log";
 import { useReportActiveTimer } from "@/components/active-timer-context";
+import { PostSessionTransition } from "@/components/PostSessionTransition";
 import { useAppStyles, useUserPreferences, useYogaTheme } from "@/components/user-preferences-context";
 import { DEFAULT_CLICK_ID, getAmbience, getClickSound } from "@/components/breath/breath-sounds";
 import { useBreathTheme, type BreathTheme, formatClock } from "@/components/breath/breath-theme";
@@ -88,6 +89,8 @@ const LOTUS_HALF_MS = VAGUS_PULSE_SEC * 1000;
  *   and no bell, and the button still reads Start ("let's match meditate with a
  *   resume like pranayama. keep in mind that it never reads resume" — user,
  *   2026-12-17). Choosing a type, mantra, length or mala count starts fresh.
+ * - When time is up the sit is over and logged, and the screen fades to black with
+ *   only the visual and the ambient sound left, until a touch (PostSessionTransition).
  * While sitting the center is the chosen visual: the lotus, opening over 6 s and
  * closing over 6 s, or a candle flame to gaze at (trataka).
  *
@@ -134,6 +137,11 @@ export default function MeditationScreen() {
   );
   const [view, setView] = useState<MeditationView>(() => meditationView(0, 0, config));
   const active = running || countIn !== null;
+  // The sit has ended and the screen is resting on black until it is touched.
+  const [resting, setResting] = useState(false);
+  const endRest = useCallback(() => setResting(false), []);
+  const sitting = running || resting; // the visual and the ambient sound carry on
+  const engaged = active || resting; // the setup stays away until then
   const sadhanaCard = useRef<{ id: string; name: string } | null>(null);
   // Seconds already sat before the current run; a paused sit resumes from here.
   const bankedSec = useRef(0);
@@ -160,7 +168,7 @@ export default function MeditationScreen() {
     if (!sadhanaStartRef.current) sadhanaCard.current = null;
   }, [config, typeId, mantraId, fresh]);
 
-  useAmbience(type.ambienceId ? getAmbience(type.ambienceId).asset : null, running);
+  useAmbience(type.ambienceId ? getAmbience(type.ambienceId).asset : null, sitting);
   const japa = useJapaPlayer(isJapa ? mantra : null);
 
   // Practice log: the sit is the session (not the count-in). Stop pauses and
@@ -225,7 +233,15 @@ export default function MeditationScreen() {
   }, [stopCountIn, japa]);
 
   // Leaving the tab (e.g. a confirmed tab switch) pauses the sit, as on Pranayama.
-  useFocusEffect(useCallback(() => () => stop(), [stop]));
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        stop();
+        setResting(false);
+      },
+      [stop],
+    ),
+  );
 
   // Sadhana: a card sets the type and length, then starts the sit through
   // the usual count-in and start bell. Nothing here is saved between launches,
@@ -265,6 +281,7 @@ export default function MeditationScreen() {
         playEndChime();
         bankedSec.current = 0;
         setRunning(false);
+        setResting(true);
         sadhanaCard.current = null; // the log read it when the sit began
       }
     }, TICK_MS);
@@ -308,21 +325,18 @@ export default function MeditationScreen() {
   const slide = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(slide, {
-      toValue: active ? SCREEN_H : 0,
+      toValue: engaged ? SCREEN_H : 0,
       duration: 260,
       useNativeDriver: true,
     }).start();
-  }, [active, slide]);
+  }, [engaged, slide]);
 
   // Starts closed and opens first, so on Vagus the lotus is fully open on the
   // first click at 6 s and closed again on the next.
   const lotus = useRef(new Animated.Value(LOTUS_CLOSED)).current;
   useEffect(() => {
-    if (!running) {
-      lotus.stopAnimation();
-      lotus.setValue(LOTUS_CLOSED);
-      return;
-    }
+    if (!sitting) return;
+    lotus.setValue(LOTUS_CLOSED);
     const ease = Easing.inOut(Easing.sin);
     const loop = Animated.loop(
       Animated.sequence([
@@ -332,7 +346,7 @@ export default function MeditationScreen() {
     );
     loop.start();
     return () => loop.stop();
-  }, [running, lotus]);
+  }, [sitting, lotus]);
 
   // ── Layout ─────────────────────────────────────────────────────────────────
   const lotusSize = tier === "compact" ? 180 : tier === "expanded" ? 300 : 240;
@@ -342,8 +356,27 @@ export default function MeditationScreen() {
   // The countdown is on by default. Turned off, it still shows while idle (it is
   // where the length is set) and only leaves the screen during the sit.
   // Japa's count is always on; there the checkbox is for the time left under it.
-  const headerVisible = isJapa || showClock || !active;
-  const timeLeftVisible = !isJapa || showClock || !active;
+  const headerVisible = isJapa || showClock || !engaged;
+  const timeLeftVisible = !isJapa || showClock || !engaged;
+  const picture =
+    visual === "candle" ? (
+      <CandleVisual size={candleSize} />
+    ) : (
+      <View style={{ width: lotusSize, height: lotusSize }}>
+        <LotusVisual scale={lotus} tint={t.accentSoft} size={lotusSize} />
+      </View>
+    );
+  // Where the visual sits on the whole screen, so it holds still as the rest fades.
+  const midRef = useRef<View>(null);
+  const [mid, setMid] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const measureMid = useCallback(() => {
+    midRef.current?.measureInWindow((left, top, width, height) => {
+      if (width > 0 && height > 0) setMid({ left, top, width, height });
+    });
+  }, []);
+  useEffect(() => {
+    if (running) measureMid();
+  }, [running, measureMid]);
 
   return (
     <View style={[styles.screen, tier === "expanded" && styles.expandedColumn]}>
@@ -397,24 +430,20 @@ export default function MeditationScreen() {
         )}
       </View>
 
-      <View style={styles.midWrap}>
+      <View ref={midRef} onLayout={measureMid} style={styles.midWrap}>
         {/* Center: Begin in N during the count-in, the lotus during the sit. */}
         {countIn !== null ? (
           <View style={styles.center}>
             <Text style={styles.beginIn}>Begin in</Text>
             <Text style={[styles.count, { fontSize: countSize }]}>{countIn}</Text>
           </View>
-        ) : running && visual === "candle" ? (
-          <CandleVisual size={candleSize} />
-        ) : running ? (
-          <View style={{ width: lotusSize, height: lotusSize }}>
-            <LotusVisual scale={lotus} tint={t.accentSoft} size={lotusSize} />
-          </View>
+        ) : sitting ? (
+          picture
         ) : null}
 
         {/* Setup sheet — covers the center, slides away on Start. */}
         <Animated.View
-          pointerEvents={active ? "none" : "auto"}
+          pointerEvents={engaged ? "none" : "auto"}
           style={[styles.sheet, { transform: [{ translateY: slide }] }]}
         >
           <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
@@ -568,6 +597,12 @@ export default function MeditationScreen() {
         </TouchableOpacity>
       </View>
 
+      <PostSessionTransition active={resting} onDone={endRest}>
+        <View pointerEvents="none" style={[styles.restVisual, mid ?? StyleSheet.absoluteFillObject]}>
+          {picture}
+        </View>
+      </PostSessionTransition>
+
       <TimerPickerModal
         visible={showPicker}
         setIsVisible={setShowPicker}
@@ -589,7 +624,7 @@ export default function MeditationScreen() {
         modalProps={{ overlayOpacity: 0.2 }}
       />
       <SaveToSadhanaButton
-        hidden={active}
+        hidden={engaged}
         card={() =>
           isJapa
             ? {
@@ -669,6 +704,7 @@ const makeStyles = (t: BreathTheme) =>
       justifyContent: "center",
     },
     center: { alignItems: "center", justifyContent: "center" },
+    restVisual: { position: "absolute", alignItems: "center", justifyContent: "center" },
     beginIn: { color: t.accentSoft, fontSize: 24, fontWeight: "300", letterSpacing: 2 },
     count: { color: t.accentSoft, fontWeight: "200", fontVariant: ["tabular-nums"] },
 
