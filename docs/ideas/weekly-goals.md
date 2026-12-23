@@ -57,3 +57,15 @@ Jarvis took all the suggestions ("all your suggestions are good, go with them"):
 ## Status
 
 Built on `dev-weekly-goals` (2026-12-20). Canon 16 and 17.
+
+## Today (2026-12-23)
+
+> i have a quick enhancement. on the goals pop-up currently we have a 'this week' view. let's
+> add a daily view titled TODAY. add it as a new circle in orbiting sphere.
+
+A **Today** circle beside Goals, always there. Same three rings, for today alone: each tab's
+time against its minutes a day. Tapped at the centre it opens TODAY, the same bars as "This
+week". Starts over at midnight. No bloom for a day's goal: canon 17's reward stays weekly.
+
+Differs from the week on purpose: there any practice makes a day, here a ring closes only on
+the full minutes. Not canon yet.

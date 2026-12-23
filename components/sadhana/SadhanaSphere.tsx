@@ -14,15 +14,16 @@
  *   Preference, default 14) its card was practised: days, not minutes, so a
  *   6-minute sit and a 40-minute flow weigh the same for showing up.
  *
- * - Three circles are not cards. Goals, always there, opens the Goals dialog
- *   instead of a practice. Abhyasa, always there, is coloured by steady
+ * - Four circles are not cards. Goals, always there, opens the Goals dialog
+ *   instead of a practice. Today, always there, wears the same rings for today
+ *   alone and opens the Today dialog. Abhyasa, always there, is coloured by steady
  *   practice (dull green to deep purple, assets/data/abhyasa.ts) and opens its
  *   summary. My Sadhana, always there, is your practice list (canon 19): tap
  *   it and it glides to the centre and sticks there while the globe turns
  *   behind it; long-press another circle and let go on it to add it; double-tap
  *   it to open the list; hold it and drag it out to put it back on the globe.
  *   Its dots (one per item) fill as they are done today.
- *   None of the three can be edited or started; all are sized like Goals, by
+ *   None of the four can be edited or started; all are sized like Goals, by
  *   the days practised at all in the window, and the sphere never settles on
  *   them.
  *
@@ -49,7 +50,7 @@ import { MY_SADHANA_INK, MySadhanaFill } from "./MySadhanaFill";
 
 import { type SadhanaCard } from "@/assets/data/sadhana";
 import { ABHYASA_SPAN_DAYS, abhyasaColor } from "@/assets/data/abhyasa";
-import { KIND_LABEL, type PracticeKind } from "@/assets/data/practice-log";
+import { formatDuration, KIND_LABEL, type PracticeKind } from "@/assets/data/practice-log";
 import { DISCIPLINE_COLORS } from "@/assets/theme/discipline-colors";
 import { over, withAlpha } from "@/assets/theme/accent";
 import {
@@ -123,6 +124,17 @@ export interface GoalsOrb {
 
 const GOALS_ID = "__goals";
 
+/** The Today circle: today's practice against the minutes a day. Not a card. */
+export interface TodayOrb {
+  /** One ring per tab, today. */
+  rings: readonly Ring[];
+  /** All of today's practice, for the circle's detail line. */
+  totalSec: number;
+  onOpen: () => void;
+}
+
+const TODAY_ID = "__today";
+
 /** The Abhyasa circle: steady practice, shown by its colour. Not a card. */
 export interface AbhyasaOrb {
   /** Practice days in the last 180 ÷ 180, 0–1: the colour. */
@@ -145,11 +157,12 @@ export interface MySadhanaOrb {
 
 const MINE_ID = "__my_sadhana";
 
-/** A circle on the globe: a saved card, or Goals, Abhyasa or My Sadhana (no card). */
+/** A circle on the globe: a saved card, or Goals, Today, Abhyasa or My Sadhana (no card). */
 interface Item {
   id: string;
   name: string;
   card?: SadhanaCard;
+  today?: true;
   abhyasa?: true;
   mine?: true;
 }
@@ -182,6 +195,7 @@ export function SadhanaSphere({
   onBegin,
   onEdit,
   goals,
+  today,
   abhyasa,
   mine,
 }: {
@@ -194,7 +208,9 @@ export function SadhanaSphere({
   onEdit: (card: SadhanaCard) => void;
   /** The Goals circle, first on the globe. */
   goals?: GoalsOrb;
-  /** The Abhyasa circle, after Goals. */
+  /** The Today circle, after Goals. */
+  today?: TodayOrb;
+  /** The Abhyasa circle, after Today. */
   abhyasa?: AbhyasaOrb;
   /** The My Sadhana circle, after Abhyasa. */
   mine?: MySadhanaOrb;
@@ -208,16 +224,18 @@ export function SadhanaSphere({
   const [reduceMotion, setReduceMotion] = useState(false);
 
   const hasGoals = !!goals;
+  const hasToday = !!today;
   const hasAbhyasa = !!abhyasa;
   const hasMine = !!mine;
   const items = useMemo<Item[]>(
     () => [
       ...(hasGoals ? [{ id: GOALS_ID, name: "Goals" }] : []),
+      ...(hasToday ? [{ id: TODAY_ID, name: "Today", today: true as const }] : []),
       ...(hasAbhyasa ? [{ id: ABHYASA_ID, name: "Abhyasa", abhyasa: true as const }] : []),
       ...(hasMine ? [{ id: MINE_ID, name: "My Sadhana", mine: true as const }] : []),
       ...cards.map((card) => ({ id: card.id, name: card.name, card })),
     ],
-    [cards, hasGoals, hasAbhyasa, hasMine],
+    [cards, hasGoals, hasToday, hasAbhyasa, hasMine],
   );
   const goalsDays = goals?.days ?? 0;
   const itemDays = useCallback(
@@ -266,8 +284,8 @@ export function SadhanaSphere({
   );
   const mineIndex = items.findIndex((it) => it.mine);
   if (mineIndex < 0) pinned.current = false;
-  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, abhyasa, mine, best, mineIndex });
-  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, abhyasa, mine, best, mineIndex };
+  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, today, abhyasa, mine, best, mineIndex });
+  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, today, abhyasa, mine, best, mineIndex };
 
   /** Pinned My Sadhana's size: a circle at dead centre. */
   const pinSize = useCallback(() => {
@@ -556,6 +574,7 @@ export function SadhanaSphere({
             stage: st,
             onBegin: begin,
             goals: g,
+            today: td,
             abhyasa: ab,
             mine: m,
             mineIndex: mi,
@@ -597,7 +616,8 @@ export function SadhanaSphere({
             focus.current = null;
             const it = its[hit];
             if (it?.card) return begin(it.card);
-            if (it?.abhyasa) ab?.onOpen();
+            if (it?.today) td?.onOpen();
+            else if (it?.abhyasa) ab?.onOpen();
             else g?.onOpen();
             return run();
           }
@@ -657,6 +677,7 @@ export function SadhanaSphere({
           }
           const it = p.target !== null ? latest.current.items[p.target] : undefined;
           if (it?.card) latest.current.onEdit(it.card);
+          else if (it?.today) Alert.alert("Today stays", "Today shows your practice so far. Tap it to see it.");
           else if (it?.abhyasa) Alert.alert("Abhyasa stays", "Abhyasa shows your steady practice. Tap it to see it.");
           else if (it?.mine) Alert.alert("My Sadhana stays", "Double-tap My Sadhana at the centre to see your list and change it.");
           else if (it) Alert.alert("Goals stays", "Tap Goals to change your goals.");
@@ -734,6 +755,7 @@ export function SadhanaSphere({
           else if (card) detail = o.centred ? "Tap to begin" : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`;
           else if (it.mine && o.centred) detail = "Tap to keep it here";
           else if (o.centred) detail = "Tap to open";
+          else if (it.today) detail = today && today.totalSec > 0 ? formatDuration(today.totalSec) : "None yet";
           else if (it.abhyasa) detail = `${abhyasa?.days ?? 0} of ${ABHYASA_SPAN_DAYS} days`;
           else if (it.mine) detail = mineDetail(mine?.items.map((x) => x.done) ?? []);
           else detail = `${goals?.rings.filter((r) => r.met).length ?? 0} of 3 met`;
@@ -741,7 +763,7 @@ export function SadhanaSphere({
             <View
               key={it.id}
               pointerEvents="none"
-              testID={card ? `sphere-${card.id}` : it.abhyasa ? "sphere-abhyasa" : it.mine ? "sphere-my-sadhana" : "sphere-goals"}
+              testID={card ? `sphere-${card.id}` : it.today ? "sphere-today" : it.abhyasa ? "sphere-abhyasa" : it.mine ? "sphere-my-sadhana" : "sphere-goals"}
               style={[
                 styles.orb,
                 {
@@ -776,7 +798,8 @@ export function SadhanaSphere({
                   <MySadhanaFill />
                 </View>
               ) : null}
-              {!card && !it.abhyasa && !it.mine && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
+              {it.today && today ? <GoalRings size={o.size} rings={today.rings} /> : null}
+              {it.id === GOALS_ID && goals ? <GoalRings size={o.size} rings={goals.rings} /> : null}
               <View
                 style={[
                   styles.label,

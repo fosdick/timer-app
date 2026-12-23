@@ -13,7 +13,7 @@ import {
   totalsByKind,
   type KindTotal,
 } from "@/assets/data/practice-log";
-import { goalProgress, goalSec, goalWeekSpan, type PracticeGoals } from "@/assets/data/practice-goals";
+import { dayProgress, goalProgress, goalSec, goalWeekSpan, type PracticeGoals } from "@/assets/data/practice-goals";
 import { usePracticeHistory } from "@/assets/utils/use-practice-history";
 import { deletePracticeSession } from "@/assets/utils/use-session-log";
 import { useAccent, useAppColors, useUserPreferences } from "@/components/user-preferences-context";
@@ -147,22 +147,33 @@ export function PracticeHistory() {
  * goal (minutes × days, from Goals) is a tick on the rail; the longest of any
  * time or goal is full width, so bars and ticks share one scale. A met goal
  * (either test: enough days or enough time) says "✓ Met". The days goal is
- * not drawn.
+ * not drawn. With `period="day"` (the Today dialog) the totals are today's and
+ * the goal is the minutes a day.
  */
-export function KindBars({ totals, goals }: { totals: KindTotal[]; goals: PracticeGoals }) {
+export function KindBars({
+  totals,
+  goals,
+  period = "week",
+}: {
+  totals: KindTotal[];
+  goals: PracticeGoals;
+  period?: "week" | "day";
+}) {
+  const daily = period === "day";
+  const when = daily ? "today" : "this week";
   const accent = useAccent();
   const c = useAppColors();
   const bt = useBreathTheme();
-  const target = (t: KindTotal) => goalSec(goals[t.kind]);
+  const target = (t: KindTotal) => (daily ? goals[t.kind].minPerDay * 60 : goalSec(goals[t.kind]));
   const max = Math.max(...totals.map((t) => Math.max(t.totalSec, target(t))), 1);
   return (
     <View style={styles.bars} testID="practice-summary">
       {totals.map((t) => {
-        const met = goalProgress(goals[t.kind], t).met;
+        const met = (daily ? dayProgress(goals[t.kind], t.totalSec) : goalProgress(goals[t.kind], t)).met;
         const done =
           t.sessions === 0
-            ? "None this week"
-            : `${formatDuration(t.totalSec)} this week · ${t.sessions} ${t.sessions === 1 ? "session" : "sessions"}`;
+            ? `None ${when}`
+            : `${formatDuration(t.totalSec)} ${when} · ${t.sessions} ${t.sessions === 1 ? "session" : "sessions"}`;
         const goalLine = target(t) > 0 ? `Goal ${formatDuration(target(t))}${met ? " · ✓ Met" : ""}` : "";
         return (
           <View

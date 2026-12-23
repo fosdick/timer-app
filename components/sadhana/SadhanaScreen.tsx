@@ -11,15 +11,17 @@
  * own is the next step.
  *
  * Goals is always there too, as a circle (or the first row of the list): it
- * opens the Goals dialog, the goals and this week against them. So is Abhyasa
- * (the second): coloured by steady practice, it opens its summary. And My
- * Sadhana (the third): your practice list, a checklist (MySadhanaDialog).
+ * opens the Goals dialog, the goals and this week against them. So is Today
+ * (the second): today against the minutes a day. And Abhyasa (the third):
+ * coloured by steady practice, it opens its summary. And My
+ * Sadhana (the fourth): your practice list, a checklist (MySadhanaDialog).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   emptyLog,
+  formatDuration,
   localDateOf,
   practiceDaysByCard,
   recentSummary,
@@ -27,7 +29,7 @@ import {
   type KindTotal,
   type PracticeLog,
 } from "@/assets/data/practice-log";
-import { goalProgress, goalWeekSpan } from "@/assets/data/practice-goals";
+import { dayProgress, goalProgress, goalWeekSpan } from "@/assets/data/practice-goals";
 import { abhyasaSummary, ABHYASA_SPAN_DAYS, type AbhyasaSummary } from "@/assets/data/abhyasa";
 import {
   abbreviate,
@@ -50,6 +52,7 @@ import { useUserPreferences, useYogaTheme } from "@/components/user-preferences-
 import { useSadhanaLaunch } from "./sadhana-launch";
 import { useEditSadhanaCard, useSadhanaCards } from "./sadhana-cards";
 import { GoalsDialog } from "./GoalsDialog";
+import { TodayDialog } from "./TodayDialog";
 import { AbhyasaDialog } from "./AbhyasaDialog";
 import { MySadhanaDialog } from "./MySadhanaDialog";
 
@@ -82,6 +85,19 @@ export default function SadhanaScreen() {
     [lastWeek, practiceGoals],
   );
   const goalsOrb = useMemo(() => ({ days: practiceDays, rings, onOpen: openGoals }), [practiceDays, rings, openGoals]);
+  // Today: the same rings, today's time against the minutes a day.
+  const [todayTotals, setTodayTotals] = useState<KindTotal[]>(() => totalsByKind(emptyLog(), localDateOf(new Date()), 1));
+  const [todayOpen, setTodayOpen] = useState(false);
+  const openToday = useCallback(() => setTodayOpen(true), []);
+  const closeToday = useCallback(() => setTodayOpen(false), []);
+  const todayOrb = useMemo(
+    () => ({
+      rings: todayTotals.map((t) => ({ kind: t.kind, ...dayProgress(practiceGoals[t.kind], t.totalSec) })),
+      totalSec: todayTotals.reduce((sum, t) => sum + t.totalSec, 0),
+      onOpen: openToday,
+    }),
+    [todayTotals, practiceGoals, openToday],
+  );
   const mine = useMySadhana(cards, loaded);
   const [log, setLog] = useState<PracticeLog>(emptyLog());
   const [mineOpen, setMineOpen] = useState(false);
@@ -119,6 +135,7 @@ export default function SadhanaScreen() {
     setDays(practiceDaysByCard(log, today, span));
     setPracticeDays(recentSummary(log, today, span).days);
     setLastWeek(totalsByKind(log, today, goalWeekSpan(today)));
+    setTodayTotals(totalsByKind(log, today, 1));
     setAbhyasa(abhyasaSummary(log, today));
   }, [log, span]);
   const closeGoals = useCallback(() => setGoalsOpen(false), []);
@@ -126,6 +143,7 @@ export default function SadhanaScreen() {
   const dialog = (
     <>
       <GoalsDialog visible={goalsOpen} onClose={closeGoals} />
+      <TodayDialog visible={todayOpen} totals={todayTotals} onClose={closeToday} />
       <AbhyasaDialog visible={abhyasaOpen} summary={abhyasa} onClose={closeAbhyasa} />
       <MySadhanaDialog
         visible={mineOpen}
@@ -154,6 +172,7 @@ export default function SadhanaScreen() {
             onBegin={launch}
             onEdit={editor.edit}
             goals={goalsOrb}
+            today={todayOrb}
             abhyasa={abhyasaOrb}
             mine={mineOrb}
           />
@@ -179,6 +198,22 @@ export default function SadhanaScreen() {
           <View style={styles.cardText}>
             <Text style={styles.name}>Goals</Text>
             <Text style={styles.detail}>Your goals and this week</Text>
+          </View>
+          <Text style={styles.begin}>Open</Text>
+        </Pressable>
+        <Pressable
+          testID="sadhana-today"
+          accessibilityRole="button"
+          accessibilityLabel="Today"
+          accessibilityHint="Opens today's practice against your goals"
+          onPress={openToday}
+          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+        >
+          <View style={styles.cardText}>
+            <Text style={styles.name}>Today</Text>
+            <Text style={styles.detail}>
+              {todayOrb.totalSec > 0 ? `${formatDuration(todayOrb.totalSec)} today` : "None today"}
+            </Text>
           </View>
           <Text style={styles.begin}>Open</Text>
         </Pressable>

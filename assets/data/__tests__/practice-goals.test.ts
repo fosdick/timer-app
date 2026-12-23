@@ -1,4 +1,5 @@
 import {
+  dayProgress,
   DEFAULT_PRACTICE_GOALS,
   formatGoalHHMM,
   goalProgress,
@@ -127,5 +128,19 @@ describe("the reward on the next app open", () => {
       "yoga",
       "meditation",
     ]);
+  });
+});
+
+describe("today: time against the minutes a day", () => {
+  const goal = { minPerDay: 20, daysPerWeek: 3 };
+  it("fills with the time practised and closes at the full minutes", () => {
+    expect(dayProgress(goal, 0)).toEqual({ fill: 0, met: false });
+    expect(dayProgress(goal, 10 * 60)).toEqual({ fill: 0.5, met: false });
+    expect(dayProgress(goal, 20 * 60 - 1).met).toBe(false);
+    expect(dayProgress(goal, 20 * 60)).toEqual({ fill: 1, met: true });
+    expect(dayProgress(goal, 60 * 60)).toEqual({ fill: 1, met: true });
+  });
+  it("has nothing to meet without a goal", () => {
+    expect(dayProgress({ minPerDay: 0, daysPerWeek: 3 }, 3600)).toEqual({ fill: 0, met: false });
   });
 });

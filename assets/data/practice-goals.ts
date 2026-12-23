@@ -113,6 +113,16 @@ export function goalProgress(goal: PracticeGoal, done: GoalDone): GoalProgress {
   return { daysFrac, timeFrac, fill: met ? 1 : Math.max(daysFrac, timeFrac), met };
 }
 
+/**
+ * Progress toward one tab's goal for a single day: today's time against its
+ * minutes a day. Time only, unlike the week, where any practice makes a day.
+ */
+export function dayProgress(goal: PracticeGoal, totalSec: number): { fill: number; met: boolean } {
+  const target = goal.minPerDay * 60;
+  if (target <= 0) return { fill: 0, met: false };
+  return { fill: Math.min(1, totalSec / target), met: totalSec >= target };
+}
+
 /** The tabs whose goals are met, in tab order. */
 export function metKinds(goals: PracticeGoals, done: Record<PracticeKind, GoalDone>): PracticeKind[] {
   return GOAL_KINDS.filter((k) => goalProgress(goals[k], done[k]).met);
