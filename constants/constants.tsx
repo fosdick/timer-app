@@ -19,3 +19,10 @@ export const Constants: ConstantsType = {
 };
 
 export const YOGA_FLOW_ENABLED = false;
+
+/**
+ * Stacks: circles on the sphere that hold yoga flows, made by dropping one flow
+ * on another. On hold (Jarvis, 2026-12-22: "a fun idea, but it's nearly
+ * impossible to do it in practice. let's hold off on this"). While false, none can be made or added to.
+ */
+export const STACKS_ENABLED: boolean = false;

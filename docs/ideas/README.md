@@ -12,3 +12,5 @@ Brainstorm before building: an idea here is not a go.
 | [Weekly goals](weekly-goals.md): goals reset at the end of Sunday | Built, `dev-weekly-goals` |
 | [My Sadhana](my-sadhana.md): drag today's practices into a bucket circle | Built v1, `dev-my-sadhana` |
 | [Abhyasa](abhyasa.md): a circle whose colour shows steady daily practice | Built, `dev-abhyasa` |
+| [Yoga flows](yoga-flows.md): short sets picked from the Yoga SVG, built in the SVG lab | Talking it through |
+| [Guided practice](guided-practice.md): Jarvis's voice between app timers, and how-tos as short meditations | Talking it through |

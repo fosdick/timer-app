@@ -5,7 +5,7 @@
 # Taps go through testIDs, NOT visible text: tapping text by coordinates proved
 # unreliable (the Start tap silently no-op'd after a UI redesign — see the repo's
 # tab/center-icon testIDs for the same reason). Buttons:
-#   breath-start-stop · yoga-start-stop · yoga-center-icon · meditation-start-stop
+#   breath-start-stop · yoga-start-stop · yoga-menu · yoga-open-paces · meditation-start-stop
 #   tab-{pranayama,yoga,meditation}
 # After pressing Start we wait for "Stop" to appear before screenshotting, which
 # both confirms the press registered and avoids racing the re-render.
@@ -48,12 +48,12 @@ appId: com.example.timer-app
 
 # --- Yoga Paces ---
 - tapOn:
-    id: "yoga-center-icon"    # center pose icon opens the Paces list
+    id: "yoga-menu"           # the menu holds the paces (opening it stops the timer)
+- tapOn:
+    id: "yoga-open-paces"
 - assertVisible: "Paces"      # modal header
 - takeScreenshot: "05-yoga-paces"
 - tapOn: "Done"               # close the modal
-- tapOn:
-    id: "yoga-start-stop"     # stop the yoga timer before leaving the tab
 
 # --- Meditation (idle) ---
 - tapOn:

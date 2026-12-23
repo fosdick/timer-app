@@ -9,14 +9,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 
-import { type SadhanaCard } from "@/assets/data/sadhana";
+import { cardFlow, stackDrop, stackFlows, type SadhanaCard } from "@/assets/data/sadhana";
 import {
   addCard,
+  addToStack,
   MAX_CARDS,
+  newStack,
   parseSadhanaList,
   removeCard,
   renameCard,
   SADHANA_CARDS_KEY,
+  takeFromStack,
   type SadhanaList,
 } from "@/assets/data/sadhana-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -30,6 +33,8 @@ interface SadhanaCards {
   add: (card: NewSadhanaCard) => SadhanaCard | null;
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
+  addFlow: (stackId: string, flowId: string) => void;
+  takeFlow: (stackId: string, flowId: string) => void;
 }
 
 const Ctx = createContext<SadhanaCards>({
@@ -38,6 +43,8 @@ const Ctx = createContext<SadhanaCards>({
   add: () => null,
   rename: () => {},
   remove: () => {},
+  addFlow: () => {},
+  takeFlow: () => {},
 });
 
 export function SadhanaCardsProvider({ children }: { children: React.ReactNode }) {
@@ -75,7 +82,13 @@ export function SadhanaCardsProvider({ children }: { children: React.ReactNode }
   const rename = useCallback((id: string, name: string) => commit(renameCard(latest.current, id, name)), [commit]);
   const remove = useCallback((id: string) => commit(removeCard(latest.current, id)), [commit]);
 
-  const value = useMemo(() => ({ cards: list.cards, loaded, add, rename, remove }), [list, loaded, add, rename, remove]);
+  const addFlow = useCallback((id: string, flow: string) => commit(addToStack(latest.current, id, flow)), [commit]);
+  const takeFlow = useCallback((id: string, flow: string) => commit(takeFromStack(latest.current, id, flow)), [commit]);
+
+  const value = useMemo(
+    () => ({ cards: list.cards, loaded, add, rename, remove, addFlow, takeFlow }),
+    [list, loaded, add, rename, remove, addFlow, takeFlow],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -88,14 +101,14 @@ export const useSadhanaCards = () => useContext(Ctx);
 export function useSaveToSadhana() {
   const { cards, add } = useSadhanaCards();
   return useCallback(
-    (card: NewSadhanaCard) => {
+    (card: NewSadhanaCard, words?: { title: string; message: string }) => {
       if (cards.length >= MAX_CARDS) {
         Alert.alert("Sadhana is full", `It holds up to ${MAX_CARDS} practices. Delete one to make room.`);
         return;
       }
       Alert.prompt(
-        "Save to Sadhana",
-        "Adds this setup as a new circle.",
+        words?.title ?? "Save to Sadhana",
+        words?.message ?? (card.tab === "yoga" && card.yoga.flowId ? "Adds this flow as a new circle." : "Adds this setup as a new circle."),
         [
           { text: "Cancel", style: "cancel" },
           {
@@ -115,9 +128,47 @@ export function useSaveToSadhana() {
   );
 }
 
-/** The edit dialog: rename or delete a card (delete asks again). */
+/**
+ * Stacks: circles that hold yoga flows. Dropping one flow's circle on another
+ * asks for a name and makes one; dropping a flow on a stack adds it.
+ */
+export function useStacking() {
+  const { cards, addFlow } = useSadhanaCards();
+  const save = useSaveToSadhana();
+  return useMemo(() => {
+    const drop = (carried: SadhanaCard, onto: SadhanaCard) => {
+      const flow = cardFlow(carried);
+      if (stackDrop(carried, onto) === "join" && flow) return addFlow(onto.id, flow.id);
+      const stack = newStack(carried, onto);
+      if (stack) save(stack, { title: "New stack", message: `A circle holding ${onto.name} and ${carried.name}.` });
+    };
+    /** VoiceOver's way to stack: choose the circle from a list. */
+    const choose = (card: SadhanaCard) => {
+      const onto = cards.filter((c) => stackDrop(card, c) !== null);
+      if (onto.length === 0) {
+        Alert.alert("Nothing to stack with", "Save another flow with the bookmark on the Yoga tab first.");
+        return;
+      }
+      Alert.alert(`Stack ${card.name} with`, undefined, [
+        ...onto.map((c) => ({ text: c.name, onPress: () => drop(card, c) })),
+        { text: "Cancel", style: "cancel" as const },
+      ]);
+    };
+    return { drop, choose };
+  }, [cards, addFlow, save]);
+}
+
+/** The edit dialog: rename or delete a card (delete asks again), or take a flow out of a stack. */
 export function useEditSadhanaCard() {
-  const { rename, remove } = useSadhanaCards();
+  const { rename, remove, takeFlow } = useSadhanaCards();
+  const takeOut = useCallback(
+    (card: SadhanaCard) =>
+      Alert.alert(`Take out of ${card.name}`, undefined, [
+        ...(stackFlows(card) ?? []).map((f) => ({ text: f.name, onPress: () => takeFlow(card.id, f.id) })),
+        { text: "Cancel", style: "cancel" as const },
+      ]),
+    [takeFlow],
+  );
   const confirmDelete = useCallback(
     (card: SadhanaCard) =>
       Alert.alert(
@@ -149,12 +200,14 @@ export function useEditSadhanaCard() {
       edit: (card: SadhanaCard) =>
         Alert.alert(card.name, undefined, [
           { text: "Rename", onPress: () => promptRename(card) },
+          ...((stackFlows(card)?.length ?? 0) > 1 ? [{ text: "Take a flow out", onPress: () => takeOut(card) }] : []),
           { text: "Delete", style: "destructive", onPress: () => confirmDelete(card) },
           { text: "Cancel", style: "cancel" },
         ]),
       rename: promptRename,
       remove: confirmDelete,
+      takeOut,
     }),
-    [promptRename, confirmDelete],
+    [promptRename, confirmDelete, takeOut],
   );
 }

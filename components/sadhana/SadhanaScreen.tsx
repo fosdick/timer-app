@@ -37,6 +37,7 @@ import {
   emptyMySadhana,
   MAX_MY_SADHANA,
   MY_SADHANA_KEY,
+  flowsDoneToday,
   mySadhanaDone,
   parseMySadhana,
   pruneMySadhana,
@@ -46,11 +47,12 @@ import {
 } from "@/assets/data/my-sadhana";
 import { usePracticeHistory } from "@/assets/utils/use-practice-history";
 import { SadhanaSphere } from "./SadhanaSphere";
-import { sadhanaDetail, type SadhanaCard } from "@/assets/data/sadhana";
+import { STACKS_ENABLED } from "@/constants/constants";
+import { cardFlow, sadhanaDetail, stackFlows, type SadhanaCard } from "@/assets/data/sadhana";
 import { useBreathTheme, type BreathTheme } from "@/components/breath/breath-theme";
 import { useUserPreferences, useYogaTheme } from "@/components/user-preferences-context";
 import { useSadhanaLaunch } from "./sadhana-launch";
-import { useEditSadhanaCard, useSadhanaCards } from "./sadhana-cards";
+import { useEditSadhanaCard, useSadhanaCards, useStacking } from "./sadhana-cards";
 import { GoalsDialog } from "./GoalsDialog";
 import { TodayDialog } from "./TodayDialog";
 import { AbhyasaDialog } from "./AbhyasaDialog";
@@ -64,6 +66,7 @@ export default function SadhanaScreen() {
   const screenReader = useScreenReader();
   const { cards, loaded } = useSadhanaCards();
   const editor = useEditSadhanaCard();
+  const stacking = useStacking();
   const [days, setDays] = useState<Record<string, number>>({});
   const { frequencyWindowDays: span, practiceGoals } = useUserPreferences().prefs;
   const [lastWeek, setLastWeek] = useState<KindTotal[]>([]);
@@ -103,7 +106,10 @@ export default function SadhanaScreen() {
   const [mineOpen, setMineOpen] = useState(false);
   const openMine = useCallback(() => setMineOpen(true), []);
   const closeMine = useCallback(() => setMineOpen(false), []);
-  const mineDone = useMemo(() => mySadhanaDone(mine.items, log, localDateOf(new Date())), [mine.items, log]);
+  const mineDone = useMemo(() => {
+    const flows = new Map(cards.map((card) => [card.id, card.tab === "yoga" ? card.yoga.flowId : undefined]));
+    return mySadhanaDone(mine.items, log, localDateOf(new Date()), (id) => flows.get(id));
+  }, [cards, mine.items, log]);
   const mineRows = useMemo(() => {
     const byId = new Map(cards.map((card) => [card.id, card]));
     return mine.items.flatMap((id, i) => {
@@ -111,6 +117,18 @@ export default function SadhanaScreen() {
       return card ? [{ card, done: mineDone[i] ?? false }] : [];
     });
   }, [cards, mine.items, mineDone]);
+  /** What each stack holds, for the small circles round its rim. */
+  const stacks = useMemo(() => {
+    const done = flowsDoneToday(log, localDateOf(new Date()));
+    return Object.fromEntries(
+      cards.flatMap((card) => {
+        const held = stackFlows(card);
+        return held
+          ? [[card.id, held.map((f) => ({ tag: abbreviate(f.name), kind: card.tab, done: done.has(f.id) }))]]
+          : [];
+      }),
+    );
+  }, [cards, log]);
   const mineAdd = mine.add;
   const mineOrb = useMemo(
     () => ({
@@ -175,6 +193,8 @@ export default function SadhanaScreen() {
             today={todayOrb}
             abhyasa={abhyasaOrb}
             mine={mineOrb}
+            stacks={stacks}
+            onStack={STACKS_ENABLED ? stacking.drop : undefined}
           />
         ) : null}
         {dialog}
@@ -260,6 +280,8 @@ export default function SadhanaScreen() {
             onRename={() => editor.rename(card)}
             onDelete={() => editor.remove(card)}
             onAddToList={() => mine.add(card)}
+            onStack={STACKS_ENABLED && cardFlow(card) ? () => stacking.choose(card) : undefined}
+            onTakeOut={(stackFlows(card)?.length ?? 0) > 1 ? () => editor.takeOut(card) : undefined}
           />
         ))}
         {loaded && cards.length === 0 ? (
@@ -344,6 +366,8 @@ function Card({
   onRename,
   onDelete,
   onAddToList,
+  onStack,
+  onTakeOut,
 }: {
   card: SadhanaCard;
   styles: ReturnType<typeof makeStyles>;
@@ -351,6 +375,10 @@ function Card({
   onRename: () => void;
   onDelete: () => void;
   onAddToList: () => void;
+  /** A flow's circle: put it in a stack. */
+  onStack?: () => void;
+  /** A stack: take a flow out. */
+  onTakeOut?: () => void;
 }) {
   return (
     <Pressable
@@ -361,11 +389,15 @@ function Card({
       // VoiceOver's rotor actions: the list's equivalent of dragging to the pencil.
       accessibilityActions={[
         { name: "add", label: "Add to My Sadhana" },
+        ...(onStack ? [{ name: "stack", label: "Stack with another flow" }] : []),
+        ...(onTakeOut ? [{ name: "takeOut", label: "Take a flow out" }] : []),
         { name: "rename", label: "Rename" },
         { name: "delete", label: "Delete" },
       ]}
       onAccessibilityAction={(e) => {
         if (e.nativeEvent.actionName === "add") onAddToList();
+        if (e.nativeEvent.actionName === "stack") onStack?.();
+        if (e.nativeEvent.actionName === "takeOut") onTakeOut?.();
         if (e.nativeEvent.actionName === "rename") onRename();
         if (e.nativeEvent.actionName === "delete") onDelete();
       }}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import {
+  AccessibilityInfo,
   Modal,
   StyleSheet,
   Text,
@@ -42,6 +43,7 @@ import type { AppColorTheme } from "@/assets/styles/timer-app";
 import type { YogaColors } from "@/assets/theme/colors";
 import { useFocusEffect } from "expo-router";
 import { useSadhanaRequest } from "./sadhana/sadhana-launch";
+import { cardFlow, stackFlows } from "@/assets/data/sadhana";
 import { SaveToSadhanaButton } from "./sadhana/SaveToSadhanaButton";
 import { useAmbience } from "@/assets/utils/use-ambience";
 import {
@@ -50,8 +52,21 @@ import {
   parseYogaBreathSound,
   type YogaBreathSoundId,
 } from "@/assets/data/yoga-breath-sounds";
-import { useSessionLog } from "@/assets/utils/use-session-log";
+import { loadPracticeLog, useSessionLog } from "@/assets/utils/use-session-log";
 import { YOGA_FLOW_ENABLED } from "@/constants/constants";
+import { FLOW_COUNT, getMiniFlow, MINI_FLOWS, type MiniFlow } from "@/assets/data/mini-flows";
+import { flowsToDo, nextNudge } from "@/assets/data/flow-nudge";
+import { VAGUS_PULSE_SEC } from "@/assets/data/meditation-types";
+import { MY_SADHANA_KEY, mySadhanaDone, parseMySadhana } from "@/assets/data/my-sadhana";
+import { localDateOf } from "@/assets/data/practice-log";
+import { LOTUS, MiniFlowRing } from "./yoga/MiniFlowRing";
+import { PracticeStage } from "./yoga/PracticeStage";
+import { useFlowNudge } from "./yoga/use-flow-nudge";
+import { useLotusBreath } from "./yoga/use-lotus-breath";
+import { useSadhanaCards } from "./sadhana/sadhana-cards";
+import { MiniFlowStage } from "./yoga/MiniFlowStage";
+import { useMiniFlow } from "./yoga/use-mini-flow";
+import { useMiniFlowsDone } from "./yoga/use-mini-flows-done";
 import { PaceListModal } from "./pace-list-modal";
 import { PaceFormModal } from "./pace-form-modal";
 import {
@@ -72,6 +87,8 @@ const YOGA_TIMER_SETTINGS_DATA = "yoga_timer_settings_data";
 const DEFAULT_INITIAL_TOTAL_TIME = 30;
 const DEFAULT_TRANSITION_PAUSE_MS = 5000; // 5 s default for Main Transition
 const DEFAULT_HALF_MARK_PAUSE_MS  = 1000; // 1 s default for Half Mark
+/** How long the ring stays, untouched, over a running pace. */
+const RING_PEEK_MS = 8000;
 
 /* eslint-disable @typescript-eslint/no-var-requires */
 // One map for BOTH the Main Transition and Half Mark events — either can now be
@@ -114,7 +131,6 @@ export default function YogaView() {
   // Timer state
   const [isRunning, setIsRunning] = useState<boolean>(false);
   // Report to the tab bar so an accidental tab tap mid-session is confirmed.
-  useReportActiveTimer("yoga", isRunning);
   const [timeRemaining, setTimeRemaining] = useState<number>(
     DEFAULT_INITIAL_TOTAL_TIME,
   );
@@ -226,7 +242,7 @@ export default function YogaView() {
   // waits for all three so a late restore cannot overwrite it.
   const [pacesLoaded, setPacesLoaded] = useState(false);
   const [flowLoaded, setFlowLoaded] = useState(false);
-  const [sadhanaStart, setSadhanaStart] = useState(false);
+  const [sadhanaStart, setSadhanaStart] = useState<"pace" | MiniFlow | null>(null);
   // The Sadhana card behind the next session, handed to the log when it opens.
   const sadhanaCardRef = useRef<{ id: string; name: string } | null>(null);
 
@@ -352,6 +368,126 @@ export default function YogaView() {
     setHalfwayChimePlayed(false);
   };
 
+  // ─── Mini flows ─────────────────────────────────────────────────────────────
+  // A short set dropped into the practice: hatha steps aside while it plays and
+  // carries on afterwards. It is part of the same logged session, so its time
+  // counts once. (docs/ideas/yoga-flows.md)
+  const miniFlowsDone = useMiniFlowsDone();
+  /** How the pace timer stood when the flow began: put back when it ends. */
+  const beforeFlowRef = useRef<{ running: boolean; sessionOpen: boolean }>({ running: false, sessionOpen: false });
+
+  // Back to the pace: a fresh hold, after the usual pause to get into the pose.
+  const returnFromMiniFlow = (completed: boolean) => {
+    const before = beforeFlowRef.current;
+    setTimeRemaining(initialTotalTime);
+    setHalfwayChimePlayed(false);
+    if (before.running) {
+      // The ring first, on the flow just finished and its tick; then the lotus.
+      if (completed) peekAtRing();
+      setIsRunning(true);
+      setIsInTransition(true);
+      transitionTimeoutRef.current = setTimeout(() => {
+        transitionTimeoutRef.current = null;
+        setIsInTransition(false);
+      }, Math.max(transitionPauseMs, DEFAULT_TRANSITION_PAUSE_MS));
+    } else if (!before.sessionOpen) {
+      sessionLog.end(completed);
+    }
+  };
+
+  // The pace's own change sound; a pace without one still needs a call here,
+  // since the screen can't be seen from a headstand. The end is one more change,
+  // back to the pace: yoga has no end chime (canon 1).
+  const playFlowChange = () => playTimerSound(YOGA_SOUND_REQUIRE[transitionSound] ?? YOGA_SOUND_REQUIRE["bell"]);
+  const miniFlow = useMiniFlow({
+    change: playFlowChange,
+    done: (flow) => {
+      playFlowChange();
+      sessionLog.count(FLOW_COUNT + flow.id);
+      miniFlowsDone.markDone(flow.id);
+      returnFromMiniFlow(true);
+    },
+  });
+  const pauseMiniFlow = miniFlow.pause;
+  /** The ring's centred icon, kept while a flow plays so it comes back to that flow and its tick. */
+  const ringFocusRef = useRef<string>(LOTUS);
+  /**
+   * The stack being practised: while its session lasts, only its flows are in the
+   * ring; afterwards, all of them. `opened` once that session is underway.
+   */
+  const [stack, setStack] = useState<{ id: string; name: string; flows: MiniFlow[] } | null>(null);
+  const stackOpenedRef = useRef(false);
+
+  // ─── The lotus breathing alone, and the nudge ───────────────────────────────
+  // While only a pace runs, the ring gives way to the lotus; a touch brings the
+  // ring back for a while. (Jarvis, 2026-12-23; docs/ideas/yoga-flows.md)
+  const paceRunning = isManualMode && !miniFlow.flow && (isRunning || isAutoTimerPaused || isInTransition);
+  const [ringPeek, setRingPeek] = useState(false);
+  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const endPeek = useCallback(() => {
+    if (peekTimerRef.current !== null) clearTimeout(peekTimerRef.current);
+    peekTimerRef.current = null;
+    setRingPeek(false);
+  }, []);
+  /** Show the ring over a running pace, or keep it there: it goes when left alone. */
+  function peekAtRing() {
+    setRingPeek(true);
+    if (peekTimerRef.current !== null) clearTimeout(peekTimerRef.current);
+    peekTimerRef.current = setTimeout(async () => {
+      // VoiceOver takes longer to look round: the ring stays until the lotus is chosen.
+      if (!(await AccessibilityInfo.isScreenReaderEnabled().catch(() => false))) endPeek();
+    }, RING_PEEK_MS);
+  }
+  useEffect(() => {
+    if (!paceRunning) endPeek();
+  }, [paceRunning, endPeek]);
+  useEffect(() => () => {
+    if (peekTimerRef.current !== null) clearTimeout(peekTimerRef.current);
+  }, []);
+
+  const { cards: sadhanaCards } = useSadhanaCards();
+  const flowNudge = useFlowNudge({
+    alone: paceRunning && !ringPeek,
+    pick: async (last) => {
+      const [raw, log] = await Promise.all([getData(MY_SADHANA_KEY), loadPracticeLog()]);
+      const { items } = parseMySadhana(raw);
+      const flowOf = (id: string) => {
+        const card = sadhanaCards.find((c) => c.id === id);
+        return card && cardFlow(card)?.id;
+      };
+      const ticked = mySadhanaDone(items, log, localDateOf(new Date()), flowOf);
+      const offered = stack?.flows ?? MINI_FLOWS;
+      const toDo = flowsToDo(items, ticked, flowOf, miniFlowsDone.counts).filter((id) => offered.some((f) => f.id === id));
+      return getMiniFlow(nextNudge(toDo, last) ?? undefined) ?? null;
+    },
+  });
+  const breathing = getYogaBreathSound(breathSound);
+  const lotusBreath = useLotusBreath(
+    // With the sound, right through a flow, so they are still together after it.
+    isRunning || isAutoTimerPaused || isInTransition || miniFlow.running,
+    breathing.halfSec ?? VAGUS_PULSE_SEC,
+    flowNudge.breath,
+  );
+
+  const handleStartMiniFlow = (flow: MiniFlow) => {
+    flowNudge.reset();
+    beforeFlowRef.current = {
+      running: isRunning || isAutoTimerPaused || isInTransition,
+      sessionOpen: sessionLog.isOpen,
+    };
+    cancelHalfwayPauseAndStop();
+    playTimerSound(YOGA_SOUND_REQUIRE["bell"]);
+    miniFlow.start(flow);
+  };
+  const handleLeaveMiniFlow = () => {
+    stopTimerSound();
+    miniFlow.clear();
+    returnFromMiniFlow(false);
+  };
+
+  // Report to the tab bar so an accidental tab tap mid-session is confirmed.
+  useReportActiveTimer("yoga", isRunning || miniFlow.running);
+
   // Current time clock - always updates regardless of timer state.
   // Self-reschedules to the next whole wall-clock second (via Date.now) instead
   // of a flat setInterval, so its tick lands on the SAME instant as the pose
@@ -393,8 +529,9 @@ export default function YogaView() {
         setIsAutoTimerPaused(false);
         setIsInTransition(false);
         setIsRunning(false);
+        pauseMiniFlow();
       };
-    }, []),
+    }, [pauseMiniFlow]),
   );
 
   // Timer tick
@@ -478,6 +615,7 @@ export default function YogaView() {
         // If we just hit 0, advance to next pose immediately (no extra tick)
         if (newTime === 0) {
           sessionLog.count("holds");
+          flowNudge.poseChange();
           if (isManualMode) {
             // Manual mode: play sound, pause for transitionPauseMs, then repeat
             playTimerSound(YOGA_SOUND_REQUIRE[transitionSoundRef.current]);
@@ -515,6 +653,14 @@ export default function YogaView() {
     isInTransition,
     durationMultiplier,
   ]);
+
+  // Stopped in the pause between poses (by Stop, or by leaving the tab): that hold
+  // is done, so the timer stands ready for the next one instead of stuck at 0.
+  useEffect(() => {
+    if (!isManualMode || timeRemaining !== 0 || isRunning || isAutoTimerPaused || isInTransition) return;
+    setTimeRemaining(initialTotalTime);
+    setHalfwayChimePlayed(false);
+  }, [isManualMode, timeRemaining, isRunning, isAutoTimerPaused, isInTransition, initialTotalTime]);
 
   const advanceToNextPose = (useTransition: boolean = true) => {
     if (!selectedFlow) return;
@@ -654,7 +800,8 @@ export default function YogaView() {
   };
 
   const handleCenterIconPress = () => {
-    // Always open the Pace list (save / create-new-Pace), whether the timer is
+    // Flagged-off long flows only: in manual mode the pace list opens from the
+    // menu. Always open the Pace list (save / create-new-Pace), whether the timer is
     // running or stopped. (Previously this paused a running timer and popped a
     // resume/reset overlay; the icon's job is Pace selection, not pausing.)
     setShowPaceList(true);
@@ -668,6 +815,16 @@ export default function YogaView() {
   };
 
   const handleStartStop = () => {
+    if (miniFlow.flow) {
+      // Stop pauses the flow, silently, as it does the pace timer.
+      if (miniFlow.running) {
+        stopTimerSound();
+        miniFlow.pause();
+      } else {
+        miniFlow.resume();
+      }
+      return;
+    }
     if (isRunning || isAutoTimerPaused || isInTransition) {
       // Pause (preserve all state)
       cancelHalfwayPauseAndStop();
@@ -779,10 +936,14 @@ export default function YogaView() {
   // across pauses and transitions until the user presses Finish, it sits idle for
   // ten minutes, or the flow completes. Each finished hold counts.
   // The breath sound: one breath per loop, for as long as the session is on.
-  useAmbience(getYogaBreathSound(breathSound).asset, isRunning || isAutoTimerPaused || isInTransition);
+  useAmbience(
+    breathing.asset,
+    isRunning || isAutoTimerPaused || isInTransition || miniFlow.running,
+    lotusBreath.sync,
+  );
 
   const sessionLog = useSessionLog("yoga", {
-    active: isRunning || isAutoTimerPaused || isInTransition,
+    active: isRunning || isAutoTimerPaused || isInTransition || miniFlow.running,
     finished: false,
     atRest: false,
     meta: () => {
@@ -790,14 +951,16 @@ export default function YogaView() {
       sadhanaCardRef.current = null;
       const pace = paces.find((p) => p.id === activePaceId);
       const flowMode = !isManualMode && !!selectedFlow;
+      // A mini flow started on its own (no pace underway) names the session.
+      const mini = miniFlow.flow;
       return {
-        name: flowMode ? selectedFlow!.name : pace?.name ?? `${initialTotalTime} s holds`,
+        name: mini ? `${mini.name} flow` : flowMode ? selectedFlow!.name : pace?.name ?? `${initialTotalTime} s holds`,
         plannedSec: null,
         settings: {
-          mode: flowMode ? "flow" : "manual",
-          flowId: flowMode ? selectedFlow!.id : null,
+          mode: mini ? "mini-flow" : flowMode ? "flow" : "manual",
+          flowId: mini ? mini.id : flowMode ? selectedFlow!.id : null,
           durationMultiplier: flowMode ? durationMultiplier : null,
-          holdSec: flowMode ? null : initialTotalTime,
+          holdSec: flowMode || mini ? null : initialTotalTime,
           transitionPauseMs,
           halfMarkEnabled,
           halfMarkPauseMs: halfMarkEnabled ? halfMarkPauseMs : null,
@@ -813,8 +976,20 @@ export default function YogaView() {
 
   useSadhanaRequest("yoga", settingsLoaded && pacesLoaded && flowLoaded, (card) => {
     cancelHalfwayPauseAndStop();
+    miniFlow.clear();
     sessionLog.end(false); // a card always starts a fresh session
     sadhanaCardRef.current = { id: card.id, name: card.name };
+    const held = stackFlows(card);
+    stackOpenedRef.current = false;
+    setStack(held && { id: card.id, name: card.name, flows: held });
+    if (held) ringFocusRef.current = LOTUS;
+    // A flow's card plays the flow and leaves the pace as it was, stopped.
+    const flow = getMiniFlow(card.yoga.flowId);
+    if (flow) {
+      ringFocusRef.current = flow.id;
+      setSadhanaStart(flow);
+      return;
+    }
     // A card linked to a saved pace plays that pace and makes it active, so
     // the title is the pace's name (Hatha, Vinyasa). If the pace has been
     // deleted, the card's own settings are used, with no active pace.
@@ -823,7 +998,7 @@ export default function YogaView() {
       applyPaceValuesToState(linked);
       setActivePaceId(linked.id);
       saveActivePaceId(linked.id);
-      setSadhanaStart(true);
+      setSadhanaStart("pace");
       return;
     }
     applyPaceValuesToState({
@@ -839,12 +1014,22 @@ export default function YogaView() {
     });
     setActivePaceId(null);
     saveActivePaceId(null);
-    setSadhanaStart(true);
+    setSadhanaStart("pace");
   });
+  const resetNudge = flowNudge.reset;
+  useEffect(() => {
+    if (!sessionLog.isOpen) resetNudge(); // each practice counts its own breaths
+  }, [sessionLog.isOpen, resetNudge]);
+  useEffect(() => {
+    if (!stack) return;
+    if (sessionLog.isOpen) stackOpenedRef.current = true;
+    else if (stackOpenedRef.current) setStack(null);
+  }, [stack, sessionLog.isOpen]);
   useEffect(() => {
     if (!sadhanaStart) return;
-    setSadhanaStart(false);
-    handleStartStop();
+    setSadhanaStart(null);
+    if (sadhanaStart === "pace") handleStartStop();
+    else handleStartMiniFlow(sadhanaStart);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once, with this render's settings
   }, [sadhanaStart]);
 
@@ -1109,22 +1294,26 @@ export default function YogaView() {
   });
   const [h, m, s, pam] = formatedTime.split(/:|\s/);
 
-  const startStopLabel =
-    isRunning || isAutoTimerPaused || isInTransition
+  const startStopLabel = miniFlow.flow
+    ? miniFlow.running
+      ? "Stop"
+      : "Resume"
+    : isRunning || isAutoTimerPaused || isInTransition
       ? "Stop"
       : timeRemaining > 0 && (isManualMode ? timeRemaining < initialTotalTime : true)
         ? "Resume"
         : "Start";
 
   // Stopped with the session still open: offer Finish beside Resume.
-  const canFinish = startStopLabel !== "Stop" && sessionLog.isOpen;
+  const canFinish = !miniFlow.flow && startStopLabel !== "Stop" && sessionLog.isOpen;
 
   return (
     <View style={screenStyles.contentContainer}>
       {/* Hamburger button — manual mode only, absolute top-left */}
-      {isManualMode && (
+      {isManualMode && !miniFlow.flow && (
         <View style={styles.hamburgerContainer}>
           <HamburgerSvg
+            testID="yoga-menu"
             onPress={() => {
               if (!showTimerSettings) cancelHalfwayPauseAndStop();
               setShowTimerSettings((prev) => !prev);
@@ -1139,15 +1328,15 @@ export default function YogaView() {
       {/* Timer display - moved to top */}
       <View style={TimerStyles.vertBox}>
         <View style={TimerStyles.marginTop}>
-          <Text style={styles.timerLabel}>Remaining</Text>
+          <Text style={styles.timerLabel}>{miniFlow.state?.phase === "move" ? "Move into" : "Remaining"}</Text>
         </View>
         <TouchableOpacity
-          activeOpacity={isManualMode ? 0.7 : 1}
+          activeOpacity={isManualMode && !miniFlow.flow ? 0.7 : 1}
           onPress={handleTimerPress}
-          disabled={!isManualMode}
+          disabled={!isManualMode || !!miniFlow.flow}
         >
           <Text style={styles.timerCountdown}>
-            {formatMinutesSeconds(getTimePartsMinSec(timeRemaining))}
+            {formatMinutesSeconds(getTimePartsMinSec(miniFlow.state?.left ?? timeRemaining))}
           </Text>
         </TouchableOpacity>
       </View>
@@ -1157,8 +1346,12 @@ export default function YogaView() {
           and a flow is selected, shows the flow name as before. */}
       <View style={styles.flowNameContainer}>
         <Text style={styles.flowName}>
-          {isManualMode
-            ? (activePaceId
+          {miniFlow.flow
+            ? miniFlow.flow.name
+            : isManualMode
+            ? stack
+              ? stack.name
+              : (activePaceId
                 ? paces.find((p) => p.id === activePaceId)?.name ?? "Pace"
                 : "Pace")
             : selectedFlow
@@ -1252,29 +1445,44 @@ export default function YogaView() {
         </View>
       )}
 
-      {/* Manual mode - show center icon with select flow functionality */}
-      {isManualMode && (
-        <View style={styles.poseContainer}>
-          <View style={styles.sideIconContainer} />
-
-          <TouchableOpacity
-            testID="yoga-center-icon"
-            style={styles.centerIconContainer}
-            activeOpacity={0.7}
-            onPress={handleCenterIconPress}
-          >
-            <YogaAssetRenderer
-              assetId={undefined}
-              width={120}
-              height={120}
-              color={yogaColors.poseNavIcon}
-              style={{ opacity: 0.55 }}
-            />
-          </TouchableOpacity>
-
-          <View style={styles.sideIconContainer} />
-        </View>
-      )}
+      {/* Manual mode: the mini flows, or the one underway. (Paces are in the menu.) */}
+      {isManualMode &&
+        (miniFlow.flow && miniFlow.state ? (
+          <MiniFlowStage flow={miniFlow.flow} state={miniFlow.state} onPrevious={miniFlow.back} onNext={miniFlow.skip} />
+        ) : (
+          <PracticeStage
+            ringShown={!paceRunning || ringPeek}
+            scale={lotusBreath.scale}
+            onReveal={() => {
+              ringFocusRef.current = LOTUS; // a second tap by accident only puts it away
+              peekAtRing();
+            }}
+            onRingTouch={() => {
+              if (paceRunning) peekAtRing();
+            }}
+            nudge={flowNudge.nudge}
+            onNudge={(flow) => {
+              ringFocusRef.current = flow.id;
+              handleStartMiniFlow(flow);
+            }}
+            ring={
+              <MiniFlowRing
+                key={stack?.id ?? "all"}
+                flows={stack?.flows ?? MINI_FLOWS}
+                done={miniFlowsDone.counts}
+                initialFocus={ringFocusRef.current}
+                onFocus={(id) => {
+                  ringFocusRef.current = id;
+                  if (paceRunning) peekAtRing();
+                }}
+                onStart={handleStartMiniFlow}
+                // Starts or resumes, or goes back to the pace underway; stopping
+                // stays with the Stop button.
+                onLotus={() => (paceRunning ? endPeek() : handleStartStop())}
+              />
+            }
+          />
+        ))}
 
       {/* Pose name and description - fixed height container */}
       <View style={styles.poseInfoContainer}>
@@ -1323,6 +1531,20 @@ export default function YogaView() {
             </Text>
           </View>
         </TouchableOpacity>
+        {miniFlow.flow && !miniFlow.running ? (
+          <TouchableOpacity
+            testID="mini-flow-leave"
+            activeOpacity={0.7}
+            onPress={handleLeaveMiniFlow}
+            accessibilityRole="button"
+            accessibilityLabel="Leave flow"
+            accessibilityHint="Goes back to your practice without marking the flow complete"
+          >
+            <View>
+              <Text style={TimerStyles.startButton}>Leave flow</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
         {canFinish ? (
           <TouchableOpacity
             testID="yoga-finish"
@@ -1441,10 +1663,15 @@ export default function YogaView() {
           breathSound={breathSound}
           onBreathSoundChange={(v) => { clearActivePaceOnEdit(); setBreathSound(v); }}
           onSavePace={handleOpenCreateFromHamburger}
+          paceName={paces.find((p) => p.id === activePaceId)?.name ?? null}
+          onOpenPaces={() => {
+            setShowTimerSettings(false);
+            setShowPaceList(true);
+          }}
         />
       )}
 
-      {/* Pace list modal — opens when user taps the center icon (manual mode, not running) */}
+      {/* Pace list modal — opens from the menu's Pace row */}
       <PaceListModal
         visible={showPaceList}
         paces={paces}
@@ -1466,25 +1693,30 @@ export default function YogaView() {
           onCancel={handlePaceFormCancel}
         />
       )}
-      {/* Save to Sadhana: top-right, opposite the hamburger. Holds and pauses only
-          (what a card replays), so manual mode only, like the hamburger. */}
+      {/* Save to Sadhana: top-right, opposite the hamburger. It saves what is in the
+          centre of the ring: a flow, or with the lotus there, the current pace
+          (Jarvis, 2026-12-22). Manual mode only, like the hamburger. */}
       <SaveToSadhanaButton
-        hidden={!isManualMode || isRunning || isAutoTimerPaused || isInTransition || showTimerSettings}
-        card={() => ({
-          name: paces.find((p) => p.id === activePaceId)?.name ?? `${initialTotalTime} s holds`,
-          tab: "yoga",
-          yoga: {
-            holdSec: initialTotalTime,
-            transitionPauseMs,
-            halfMarkPauseMs,
-            halfMarkEnabled,
-            transitionSound,
-            halfMarkSound,
-            breathSound,
-            // Saved while a pace is active (any edit clears it): keep the link.
-            ...(activePaceId ? { paceId: activePaceId } : {}),
-          },
-        })}
+        hidden={!isManualMode || !!miniFlow.flow || isRunning || isAutoTimerPaused || isInTransition || showTimerSettings}
+        card={() => {
+          const flow = getMiniFlow(ringFocusRef.current);
+          return {
+            name: flow?.name ?? paces.find((p) => p.id === activePaceId)?.name ?? `${initialTotalTime} s holds`,
+            tab: "yoga",
+            yoga: {
+              holdSec: initialTotalTime,
+              transitionPauseMs,
+              halfMarkPauseMs,
+              halfMarkEnabled,
+              transitionSound,
+              halfMarkSound,
+              breathSound,
+              // Saved while a pace is active (any edit clears it): keep the link.
+              ...(activePaceId ? { paceId: activePaceId } : {}),
+              ...(flow ? { flowId: flow.id } : {}),
+            },
+          };
+        }}
       />
     </View>
   );

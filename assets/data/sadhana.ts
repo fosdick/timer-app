@@ -15,6 +15,7 @@
 import { NADI_SHODHANA, roundsToSessionSec, type BreathPattern } from "./breath-patterns";
 import { MALA, formatJapaLength, getMantra, japaTotalSec, normalizeMalas } from "./japa";
 import type { MeditationTypeId } from "./meditation-types";
+import { getMiniFlow, miniFlowLength, type MiniFlow } from "./mini-flows";
 import type { YogaSoundId } from "@/components/timer-settings-panel";
 import { getYogaBreathSound, type YogaBreathSoundId } from "./yoga-breath-sounds";
 
@@ -40,6 +41,18 @@ export interface YogaSetup {
    * otherwise the card's own settings above are used.
    */
   paceId?: string;
+  /**
+   * The mini flow this card plays, bookmarked with that flow in the centre of
+   * the ring. It plays the flow and leaves the tab's pace alone. If the flow no
+   * longer exists, the settings above (the pace it was saved beside) are used.
+   */
+  flowId?: string;
+  /**
+   * A stack: the mini flows this circle holds. It plays the pace above, and
+   * only these flows wait in the ring to be tapped. (Jarvis, 2026-12-22: "a
+   * stacked sadhana has only the ones stacked"; "circles in circles".)
+   */
+  flowIds?: string[];
 }
 
 export interface MeditationSetup {
@@ -70,6 +83,31 @@ export type SadhanaCard =
   | { id: string; name: string; tab: "yoga"; yoga: YogaSetup }
   | { id: string; name: string; tab: "meditation"; meditation: MeditationSetup }
   | { id: string; name: string; tab: "breath"; breath: BreathSetup };
+
+/** The flow a card plays, if it is a flow's circle. */
+export const cardFlow = (card: SadhanaCard): MiniFlow | undefined =>
+  card.tab === "yoga" ? getMiniFlow(card.yoga.flowId) : undefined;
+
+/** The flows a stack holds, in order; null for any other card (or a stack whose flows are all gone). */
+export function stackFlows(card: SadhanaCard): MiniFlow[] | null {
+  if (card.tab !== "yoga" || !card.yoga.flowIds) return null;
+  const flows = card.yoga.flowIds.map(getMiniFlow).filter((f): f is MiniFlow => !!f);
+  return flows.length > 0 ? flows : null;
+}
+
+/**
+ * What letting `carried` go on `onto` does: two flows make a new stack, and a
+ * flow joins a stack that does not hold it yet. Anything else does nothing: a
+ * pace stays a pace, and a stack does not go in a stack.
+ */
+export function stackDrop(carried: SadhanaCard, onto: SadhanaCard): "new" | "join" | null {
+  const flow = cardFlow(carried);
+  if (!flow) return null;
+  const held = stackFlows(onto);
+  if (held) return held.some((f) => f.id === flow.id) ? null : "join";
+  const other = cardFlow(onto);
+  return other && other.id !== flow.id ? "new" : null;
+}
 
 /**
  * Starter names that were changed, by card id. A stored starter still wearing
@@ -136,6 +174,10 @@ export function sadhanaDetail(card: SadhanaCard): string {
   switch (card.tab) {
     case "yoga": {
       const y = card.yoga;
+      const flow = getMiniFlow(y.flowId);
+      const held = stackFlows(card);
+      if (held) return `Yoga stack · ${held.map((f) => f.name).join(", ")}`;
+      if (flow) return `Yoga flow · ${miniFlowLength(flow)}`;
       const pause = `${y.transitionPauseMs / 1000} s`;
       if (y.transitionPauseMs === 0 && !y.halfMarkEnabled) {
         const b = y.breathSound && y.breathSound !== "none" ? ` · ${getYogaBreathSound(y.breathSound).label}` : "";

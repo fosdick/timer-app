@@ -9,13 +9,14 @@
  * - The list is card ids, in the order they were added. The same card may go
  *   in more than once (the same pranayama morning and evening).
  * - The list stays until you change it. The ticks are today's: an item is
- *   ticked when a session started from its card is logged today, so they
- *   clear at midnight on their own.
+ *   ticked when a session started from its card is logged today, or its mini
+ *   flow was completed today, so they clear at midnight on their own.
  * - A card deleted from Sadhana drops out of the list.
  *
  * Pure logic (tested in __tests__/my-sadhana.test.ts); storage and the dialog
  * live in components/sadhana/.
  */
+import { FLOW_COUNT } from "./mini-flows";
 import type { PracticeLog } from "./practice-log";
 
 export const MY_SADHANA_KEY = "my_sadhana";
@@ -73,17 +74,42 @@ export function pruneMySadhana(list: MySadhanaList, cardIds: readonly string[]):
 /**
  * Which items are done today, one flag per item. A card in the list twice
  * needs two sessions today: the first session ticks the first of them.
+ *
+ * A mini flow's card is also ticked by completing that flow from the ring,
+ * inside another practice (Jarvis, 2026-12-22: "Yes, tick both"). `flowOf`
+ * gives the flow a card plays, if any. Finishing the flow from its own card is
+ * one tick, not two.
  */
-export function mySadhanaDone(items: readonly string[], log: PracticeLog, today: string): boolean[] {
+export function mySadhanaDone(
+  items: readonly string[],
+  log: PracticeLog,
+  today: string,
+  flowOf: (cardId: string) => string | undefined = () => undefined,
+): boolean[] {
   const sessions: Record<string, number> = {};
+  const flows: Record<string, number> = {};
   for (const s of log.sessions) {
-    if (s.localDate === today && s.sadhanaId) sessions[s.sadhanaId] = (sessions[s.sadhanaId] ?? 0) + 1;
+    if (s.localDate !== today) continue;
+    if (s.sadhanaId) sessions[s.sadhanaId] = (sessions[s.sadhanaId] ?? 0) + 1;
+    const own = s.sadhanaId ? flowOf(s.sadhanaId) : undefined;
+    for (const [key, n] of Object.entries(s.counts ?? {})) {
+      if (!key.startsWith(FLOW_COUNT)) continue;
+      const flow = key.slice(FLOW_COUNT.length);
+      flows[flow] = (flows[flow] ?? 0) + (flow === own ? n - 1 : n);
+    }
   }
-  return items.map((id) => {
-    if (!sessions[id]) return false;
-    sessions[id] -= 1;
+  const take = (from: Record<string, number>, key: string | undefined) => {
+    if (!key || !from[key]) return false;
+    from[key] -= 1;
     return true;
-  });
+  };
+  return items.map((id) => take(sessions, id) || take(flows, flowOf(id)));
+}
+
+/** The flows completed today, in any practice: a stack's small circles fill from these. */
+export function flowsDoneToday(log: PracticeLog, today: string): Set<string> {
+  const keys = log.sessions.filter((s) => s.localDate === today).flatMap((s) => Object.keys(s.counts ?? {}));
+  return new Set(keys.filter((k) => k.startsWith(FLOW_COUNT)).map((k) => k.slice(FLOW_COUNT.length)));
 }
 
 /** The first item not yet done today, or -1 when all are (or the list is empty). */

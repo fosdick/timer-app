@@ -16,11 +16,15 @@ interface HamburgerSvgProps extends SvgProps {
 const HamburgerSvg = ({
   onPress,
   color = "#1C274C",
+  testID,
   ...props
 }: HamburgerSvgProps) => {
   return (
     <TouchableOpacity
       onPress={onPress}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel="Menu"
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
       activeOpacity={0.6}
     >

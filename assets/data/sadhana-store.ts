@@ -14,7 +14,7 @@
  * - Deleting a card removes its circle only. Practice history keeps the card's
  *   name on its past sessions.
  */
-import { FORMER_STARTER_NAMES, STARTER_SADHANA, type SadhanaCard } from "./sadhana";
+import { cardFlow, FORMER_STARTER_NAMES, stackDrop, STARTER_SADHANA, type SadhanaCard } from "./sadhana";
 
 export const SADHANA_CARDS_KEY = "sadhana_cards";
 export const MAX_NAME_LENGTH = 40;
@@ -44,7 +44,8 @@ export function isValidCard(c: unknown): c is SadhanaCard {
       const y = card.yoga as Record<string, unknown> | undefined;
       return !!y && isNum(y.holdSec) && isNum(y.transitionPauseMs) && isNum(y.halfMarkPauseMs) &&
         typeof y.halfMarkEnabled === "boolean" &&
-        optStr(y.transitionSound) && optStr(y.halfMarkSound) && optStr(y.breathSound) && optStr(y.paceId);
+        optStr(y.transitionSound) && optStr(y.halfMarkSound) && optStr(y.breathSound) && optStr(y.paceId) && optStr(y.flowId) &&
+        (y.flowIds === undefined || (Array.isArray(y.flowIds) && y.flowIds.every((f) => typeof f === "string")));
     }
     case "meditation": {
       const m = card.meditation as Record<string, unknown> | undefined;
@@ -120,7 +121,7 @@ export function newCardId(list: SadhanaList, tab: SadhanaCard["tab"], nowMs: num
   return id;
 }
 
-type NewCard =
+export type NewCard =
   | { name: string; tab: "yoga"; yoga: Extract<SadhanaCard, { tab: "yoga" }>["yoga"] }
   | { name: string; tab: "meditation"; meditation: Extract<SadhanaCard, { tab: "meditation" }>["meditation"] }
   | { name: string; tab: "breath"; breath: Extract<SadhanaCard, { tab: "breath" }>["breath"] };
@@ -132,6 +133,31 @@ export function addCard(list: SadhanaList, card: NewCard, nowMs: number): { list
   const saved = { ...card, name, id: newCardId(list, card.tab, nowMs) } as SadhanaCard;
   return { list: { ...list, cards: [...list.cards, saved] }, card: saved };
 }
+
+/**
+ * The new stack two flow circles make, unnamed: both flows, over the pace the
+ * circle dropped on was saved beside. The two circles stay as they are.
+ */
+export function newStack(carried: SadhanaCard, onto: SadhanaCard): NewCard | null {
+  if (stackDrop(carried, onto) !== "new" || onto.tab !== "yoga") return null;
+  const { flowId, ...pace } = onto.yoga;
+  return { name: `${onto.name} + ${carried.name}`, tab: "yoga", yoga: { ...pace, flowIds: [flowId!, cardFlow(carried)!.id] } };
+}
+
+const setFlows = (list: SadhanaList, id: string, change: (flowIds: string[]) => string[]): SadhanaList => ({
+  ...list,
+  cards: list.cards.map((c) =>
+    c.id === id && c.tab === "yoga" && c.yoga.flowIds ? { ...c, yoga: { ...c.yoga, flowIds: change(c.yoga.flowIds) } } : c,
+  ),
+});
+
+/** Put a flow in a stack, last. Unchanged if it is there already. */
+export const addToStack = (list: SadhanaList, stackId: string, flowId: string): SadhanaList =>
+  setFlows(list, stackId, (ids) => (ids.includes(flowId) ? ids : [...ids, flowId]));
+
+/** Take a flow out of a stack. The last one stays: a stack holds something, or is deleted. */
+export const takeFromStack = (list: SadhanaList, stackId: string, flowId: string): SadhanaList =>
+  setFlows(list, stackId, (ids) => (ids.length > 1 ? ids.filter((f) => f !== flowId) : ids));
 
 /** Rename a card. Unchanged when the id is unknown or the new name is empty. */
 export function renameCard(list: SadhanaList, id: string, name: string): SadhanaList {

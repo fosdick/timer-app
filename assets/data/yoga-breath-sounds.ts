@@ -16,6 +16,8 @@ export interface YogaBreathSound {
   label: string;
   /** Tempo, shown under the name. */
   detail?: string;
+  /** Seconds in, and out: the lotus opens and closes with the sound. */
+  halfSec?: number;
   /** require()'d audio module, or null for none. */
   asset: number | null;
 }
@@ -26,6 +28,7 @@ export const YOGA_BREATH_SOUNDS: YogaBreathSound[] = [
     id: "ocean-breath",
     label: "Ocean breath",
     detail: "5 s in · 5 s out",
+    halfSec: 5,
     // Meditative ocean, shaped loop, 5 in / 5 out, chosen by ear 2026-12-15.
     asset: require("../sounds/meditative-breath-5-0-5-0.wav"),
   },

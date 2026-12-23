@@ -17,7 +17,14 @@ const FADE_STEPS = 12;
 
 type Timer = ReturnType<typeof setTimeout>;
 
-export function useAmbience(asset: number | null | undefined, enabled: boolean): void {
+export function useAmbience(
+  asset: number | null | undefined,
+  enabled: boolean,
+  /** Called as each pass of the loop starts to sound, for anything that keeps time with it. */
+  onLoop?: () => void,
+): void {
+  const loopRef = useRef(onLoop);
+  loopRef.current = onLoop;
   // Guards the async startup against a stop that lands mid-load.
   const runRef = useRef(0);
 
@@ -83,6 +90,7 @@ export function useAmbience(asset: number | null | undefined, enabled: boolean):
             return; // degrade silently; the timer chain ends here
           }
           if (!live()) return;
+          loopRef.current?.();
           fadeIn(s, fadeSec);
           // Hand off to the other player just before this one runs out.
           after(durSec - OVERLAP_SEC, () => {

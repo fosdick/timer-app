@@ -1,21 +1,34 @@
-import { STARTER_SADHANA, sadhanaBreathTotalSec, sadhanaDetail, type SadhanaCard } from "../sadhana";
+import { STARTER_SADHANA, sadhanaBreathTotalSec, sadhanaDetail, stackDrop, stackFlows, type SadhanaCard } from "../sadhana";
 import { BOX, METRONOME } from "../breath-patterns";
 import {
   addCard,
+  addToStack,
   cleanName,
   isValidCard,
   MAX_CARDS,
   MAX_NAME_LENGTH,
+  newStack,
   parseSadhanaList,
   removeCard,
   renameCard,
   starterList,
+  takeFromStack,
 } from "../sadhana-store";
 
 const yoga = { holdSec: 45, transitionPauseMs: 3000, halfMarkPauseMs: 1000, halfMarkEnabled: false };
 const box = { patternId: "box", inhale: 4, holdIn: 4, exhale: 4, holdOut: 4, rounds: 10 };
 
 describe("saved Sadhana cards", () => {
+  it("a yoga card can carry a mini flow, and says so", () => {
+    const saved = addCard(starterList(), { name: "Gate", tab: "yoga", yoga: { ...yoga, flowId: "gate" } }, 1)!;
+    expect(parseSadhanaList(JSON.parse(JSON.stringify(saved.list))).cards.at(-1)).toEqual(saved.card);
+    expect(sadhanaDetail(saved.card)).toBe("Yoga flow · 5 min");
+    expect(sadhanaDetail({ id: "x", name: "Gone", tab: "yoga", yoga: { ...yoga, flowId: "gone" } })).toBe(
+      "Yoga · 45 s holds · 3 s pause",
+    );
+    expect(isValidCard({ ...saved.card, yoga: { ...yoga, flowId: 3 } })).toBe(false);
+  });
+
   const ALL = STARTER_SADHANA.map((c) => c.id);
 
   it("start as the starter cards, until something is stored", () => {
@@ -175,5 +188,53 @@ describe("japa cards", () => {
   it("are valid with a number of malas, but not with one that isn't a number", () => {
     expect(isValidCard({ ...card, meditation: { ...card.meditation, malas: 3 } })).toBe(true);
     expect(isValidCard({ ...card, meditation: { ...card.meditation, malas: "3" } })).toBe(false);
+  });
+});
+
+describe("stacks: a circle that holds yoga flows", () => {
+  const of = (id: string, more: object): SadhanaCard => ({ id, name: id, tab: "yoga", yoga: { ...yoga, ...more } });
+  const gate = of("Gate", { flowId: "gate" });
+  const head = of("Headstand", { flowId: "headstand", paceId: "pace_hatha" });
+  const pace = of("Hatha", { paceId: "pace_hatha" });
+  const stack = of("Morning", { flowIds: ["headstand"] });
+  const breath: SadhanaCard = { id: "b", name: "Box", tab: "breath", breath: box };
+
+  it("two flows make one; a flow joins one; paces and stacks go into nothing", () => {
+    expect(stackDrop(gate, head)).toBe("new");
+    expect(stackDrop(gate, stack)).toBe("join");
+    expect(stackDrop(head, stack)).toBeNull(); // holds it already
+    expect(stackDrop(gate, gate)).toBeNull();
+    expect(stackDrop(gate, pace)).toBeNull(); // a pace is not a stack
+    expect(stackDrop(gate, breath)).toBeNull();
+    for (const carried of [pace, stack, breath]) expect(stackDrop(carried, gate)).toBeNull();
+    expect(stackDrop(stack, of("Evening", { flowIds: ["gate"] }))).toBeNull();
+  });
+
+  it("is saved with both flows and the pace of the circle dropped on, and leaves the two circles", () => {
+    const start = { v: 1 as const, cards: [gate, head], offered: STARTER_SADHANA.map((c) => c.id) };
+    const made = addCard(start, newStack(gate, head)!, 1)!;
+    expect(made.card).toMatchObject({ name: "Headstand + Gate", yoga: { paceId: "pace_hatha", flowIds: ["headstand", "gate"] } });
+    expect(made.card).not.toHaveProperty("yoga.flowId");
+    expect(made.list.cards).toHaveLength(3);
+    expect(parseSadhanaList(JSON.parse(JSON.stringify(made.list))).cards).toEqual(made.list.cards);
+    expect(sadhanaDetail(made.card)).toBe("Yoga stack · Headstand, Gate");
+    expect(newStack(gate, pace)).toBeNull();
+  });
+
+  it("takes flows in once each, and out down to the last", () => {
+    const ids = (l: { cards: SadhanaCard[] }) => stackFlows(l.cards[0])!.map((f) => f.id);
+    let l = addToStack({ v: 1, cards: [stack, gate] }, "Morning", "gate");
+    expect(ids(l)).toEqual(["headstand", "gate"]);
+    expect(ids(addToStack(l, "Morning", "gate"))).toEqual(["headstand", "gate"]);
+    l = takeFromStack(l, "Morning", "headstand");
+    expect(ids(l)).toEqual(["gate"]);
+    expect(ids(takeFromStack(l, "Morning", "gate"))).toEqual(["gate"]);
+    expect(l.cards[1]).toBe(gate);
+  });
+
+  it("ignores flows that no longer exist, and unreadable stacks", () => {
+    expect(stackFlows(of("x", { flowIds: ["gone", "gate"] }))!.map((f) => f.id)).toEqual(["gate"]);
+    expect(stackFlows(of("x", { flowIds: ["gone"] }))).toBeNull();
+    expect(isValidCard(of("x", { flowIds: [3] }))).toBe(false);
   });
 });

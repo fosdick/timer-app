@@ -172,6 +172,10 @@ export interface TimerSettingsPanelProps {
    * the Pace form modal pre-filled with the current settings values.
    */
   onSavePace: () => void;
+  /** The active pace's name, or null when the settings match no saved pace. */
+  paceName: string | null;
+  /** Opens the list of paces (choose, create, edit, delete). */
+  onOpenPaces: () => void;
 }
 
 // ─── PauseStepper ─────────────────────────────────────────────────────────────
@@ -400,6 +404,8 @@ export const TimerSettingsPanel = ({
   breathSound,
   onBreathSoundChange,
   onSavePace,
+  paceName,
+  onOpenPaces,
 }: TimerSettingsPanelProps) => {
   const { colors: yogaColors } = useYogaTheme();
   const styles = useMemo(() => makeStyles(yogaColors), [yogaColors]);
@@ -469,6 +475,27 @@ export const TimerSettingsPanel = ({
         </View>
 
         <View style={styles.divider} />
+
+        {/* Pace row: choosing a pace lives here; the icons on screen are the
+            mini flows. (Jarvis, 2026-12-22: "all the pace info and features,
+            including selecting one can move into the hamburger menu") */}
+        <TouchableOpacity
+          style={styles.settingRow}
+          onPress={() => {
+            stopPreviewSound();
+            onOpenPaces();
+          }}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Pace, ${paceName ?? "none chosen"}`}
+          testID="yoga-open-paces"
+        >
+          <Text style={styles.settingLabel}>Pace</Text>
+          <Text style={styles.paceValue} numberOfLines={1}>{paceName ?? "Choose"}</Text>
+          <Text style={styles.soundPickerIcon}>›</Text>
+        </TouchableOpacity>
+
+        <View style={styles.rowDivider} />
 
         {/* Main Transition row — spacer keeps ♪ column aligned with Half Mark */}
         <SettingRow
@@ -679,6 +706,12 @@ const makeStyles = (yogaColors: YogaColors) =>
   soundPickerIcon: {
     color: yogaColors.instructionalText,
     fontSize: 16,
+  },
+  paceValue: {
+    flex: 1,
+    color: yogaColors.timerCountdown,
+    fontSize: 15,
+    fontWeight: "600",
   },
   breathValue: {
     color: yogaColors.instructionalText,

@@ -23,6 +23,9 @@
  *   behind it; long-press another circle and let go on it to add it; double-tap
  *   it to open the list; hold it and drag it out to put it back on the globe.
  *   Its dots (one per item) fill as they are done today.
+ * - A stack is a card that holds yoga flows, with a small circle per flow round
+ *   its rim, like My Sadhana's: long-press a flow and let go on another flow to
+ *   make one, or on a stack to add it. On hold: only with `onStack` (STACKS_ENABLED).
  *   None of the four can be edited or started; all are sized like Goals, by
  *   the days practised at all in the window, and the sphere never settles on
  *   them.
@@ -48,7 +51,7 @@ import { GoalRings, type Ring } from "./GoalRings";
 import { AbhyasaFill } from "./AbhyasaFill";
 import { MY_SADHANA_INK, MySadhanaFill } from "./MySadhanaFill";
 
-import { type SadhanaCard } from "@/assets/data/sadhana";
+import { stackDrop, type SadhanaCard } from "@/assets/data/sadhana";
 import { ABHYASA_SPAN_DAYS, abhyasaColor } from "@/assets/data/abhyasa";
 import { formatDuration, KIND_LABEL, type PracticeKind } from "@/assets/data/practice-log";
 import { DISCIPLINE_COLORS } from "@/assets/theme/discipline-colors";
@@ -148,11 +151,18 @@ const ABHYASA_ID = "__abhyasa";
 
 /** The My Sadhana circle: your practice list. Not a card. */
 export interface MySadhanaOrb {
-  /** The list, in order: each item's 2–3 letter tag, its discipline, and whether it is done today. */
-  items: readonly { tag: string; kind: PracticeKind; done: boolean }[];
+  /** The list, in order. */
+  items: readonly RimItem[];
   onOpen: () => void;
   /** A circle was lifted and let go on My Sadhana. */
   onAdd: (card: SadhanaCard) => void;
+}
+
+/** A small circle on a rim: its 2–3 letter tag, its discipline, and whether it is done today. */
+export interface RimItem {
+  tag: string;
+  kind: PracticeKind;
+  done: boolean;
 }
 
 const MINE_ID = "__my_sadhana";
@@ -176,7 +186,7 @@ interface Carry {
   unpin?: true;
   x: number;
   y: number;
-  /** My Sadhana's index when the lifted circle is over it. */
+  /** The circle under the lifted one, when it can go there: My Sadhana, a flow or a stack. */
   target: number | null;
 }
 
@@ -198,6 +208,8 @@ export function SadhanaSphere({
   today,
   abhyasa,
   mine,
+  stacks,
+  onStack,
 }: {
   cards: readonly SadhanaCard[];
   /** Practice days within the frequency window, by card id. */
@@ -214,6 +226,10 @@ export function SadhanaSphere({
   abhyasa?: AbhyasaOrb;
   /** The My Sadhana circle, after Abhyasa. */
   mine?: MySadhanaOrb;
+  /** What each stack holds, by card id. */
+  stacks?: Readonly<Record<string, readonly RimItem[]>>;
+  /** A flow was lifted and let go on another flow, or on a stack. */
+  onStack?: (carried: SadhanaCard, onto: SadhanaCard) => void;
 }) {
   const accent = useAccent();
   const c = useAppColors();
@@ -284,8 +300,8 @@ export function SadhanaSphere({
   );
   const mineIndex = items.findIndex((it) => it.mine);
   if (mineIndex < 0) pinned.current = false;
-  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, today, abhyasa, mine, best, mineIndex });
-  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, today, abhyasa, mine, best, mineIndex };
+  const latest = useRef({ items, points, bases, stage, onBegin, onEdit, goals, today, abhyasa, mine, onStack, best, mineIndex });
+  latest.current = { items, points, bases, stage, onBegin, onEdit, goals, today, abhyasa, mine, onStack, best, mineIndex };
 
   /** Pinned My Sadhana's size: a circle at dead centre. */
   const pinSize = useCallback(() => {
@@ -514,12 +530,14 @@ export function SadhanaSphere({
           t.ly = g.dy;
           const cr = carry.current;
           if (cr) {
-            // Carrying a lifted circle: the globe holds still; light up My Sadhana under it.
+            // Carrying a lifted circle: the globe holds still; light up what it can go into.
             cr.x = t.x + g.dx;
             cr.y = t.y + g.dy - (cr.unpin ? 0 : LIFT_RISE);
             if (!cr.unpin) {
               const hit = hitAt(cr.x, cr.y);
-              cr.target = hit !== null && latest.current.items[hit]?.mine ? hit : null;
+              const under = hit !== null ? latest.current.items[hit] : undefined;
+              const takes = under?.mine || (latest.current.onStack && cr.card && under?.card && stackDrop(cr.card, under.card) !== null);
+              cr.target = takes ? hit : null;
             }
             t.lt = now;
             redraw();
@@ -552,7 +570,8 @@ export function SadhanaSphere({
           dropLift();
           const cr = carry.current;
           if (cr) {
-            // Let go: on My Sadhana it joins the list; anywhere else nothing happens.
+            // Let go: on My Sadhana it joins the list, a flow on a flow or a stack is
+            // stacked; anywhere else nothing happens.
             carry.current = null;
             if (cr.unpin) {
               // Dragged out past its edge: back into the orbit. Inside it: stays.
@@ -561,7 +580,9 @@ export function SadhanaSphere({
               return run();
             }
             redraw();
-            if (cr.target !== null && cr.card) latest.current.mine?.onAdd(cr.card);
+            const onto = cr.target !== null ? latest.current.items[cr.target] : undefined;
+            if (cr.card && onto?.mine) latest.current.mine?.onAdd(cr.card);
+            else if (cr.card && onto?.card) latest.current.onStack?.(cr.card, onto.card);
             // Hold the globe still, so My Sadhana stays put for the next one.
             holdUntil.current = performance.now() + HOLD_MS;
             return run();
@@ -749,9 +770,10 @@ export function SadhanaSphere({
           const k = Math.min(1, o.size / LABEL_REF);
           const kindColor = card ? DISCIPLINE_COLORS[card.tab] : undefined;
           let detail: string;
-          if (isTarget) detail = carryNow ? "Let go to add" : card ? "Let go to edit" : "Not editable";
+          if (isTarget) detail = carryNow ? (card && !stacks?.[card.id] ? "Let go to stack" : "Let go to add") : card ? "Let go to edit" : "Not editable";
           else if (it.mine && o === pinOrb)
             detail = unpinning ? (free ? "Let go to release" : "Drag out to release") : "Double-tap to open";
+          else if (card && !o.centred && stacks?.[card.id]) detail = flowCount(stacks[card.id].length);
           else if (card) detail = o.centred ? "Tap to begin" : `${KIND_LABEL[card.tab]} · ${n} ${n === 1 ? "day" : "days"}`;
           else if (it.mine && o.centred) detail = "Tap to keep it here";
           else if (o.centred) detail = "Tap to open";
@@ -844,12 +866,13 @@ export function SadhanaSphere({
                 ) : null}
               </View>
               {it.mine && mine ? <RimTags size={o.size} items={mine.items} ink={MY_SADHANA_INK} /> : null}
+              {card && stacks?.[card.id] ? <RimTags size={o.size} items={stacks[card.id]} ink={GROUND} /> : null}
             </View>
           );
         })}
       </View>
 
-      {/* A lifted circle, carried above the finger to My Sadhana. */}
+      {/* A lifted circle, carried above the finger to My Sadhana, a flow or a stack. */}
       {carryNow?.card ? (
         <View
           pointerEvents="none"
@@ -916,8 +939,12 @@ export function SadhanaSphere({
             : "Drag My Sadhana out to put it back on the sphere"
           : carryNow?.card
           ? target !== null
-            ? `Let go to add ${carryNow.card.name} to My Sadhana`
-            : "Carry it onto My Sadhana"
+            ? items[target]?.card && !stacks?.[items[target].id]
+              ? `Let go to stack ${carryNow.card.name} with ${items[target].name}`
+              : `Let go to add ${carryNow.card.name} to ${items[target]?.name ?? "My Sadhana"}`
+            : onStack && carryNow.card.tab === "yoga" && carryNow.card.yoga.flowId
+              ? "Carry it onto another flow or a stack, or onto My Sadhana"
+              : "Carry it onto My Sadhana"
           : penNow?.moved
           ? target !== null
             ? items[target]?.card
@@ -928,11 +955,15 @@ export function SadhanaSphere({
             ? PINNED_TAPS
               ? "Tap a circle to bring it forward, again to open it · hold a circle and drop it on My Sadhana · double-tap My Sadhana to open · hold it and drag it out to release"
               : "Turn the sphere · hold a circle and drop it on My Sadhana · double-tap to open · hold My Sadhana and drag it out to release"
-            : "Drag to turn · tap a circle to bring it forward · tap the centre to begin · tap My Sadhana to keep it at the centre · drag the pencil onto a circle to edit"}
+            : `Drag to turn · tap a circle to bring it forward · tap the centre to begin · tap My Sadhana to keep it at the centre · ${
+                onStack ? "hold a flow and drop it on another to stack them · " : ""
+              }drag the pencil onto a circle to edit`}
       </Text>
     </View>
   );
 }
+
+const flowCount = (n: number): string => `${n} ${n === 1 ? "flow" : "flows"}`;
 
 /** My Sadhana's detail line: how much of the list is done today. */
 function mineDetail(done: readonly boolean[]): string {
@@ -942,7 +973,7 @@ function mineDetail(done: readonly boolean[]): string {
 }
 
 /**
- * My Sadhana's contents: one small circle per item around the rim, clockwise
+ * What My Sadhana or a stack holds: one small circle per item around the rim, clockwise
  * from the top, with its 2–3 letter tag in its discipline's colour; filled
  * once done today. Big enough to read on the circle at the centre; far back
  * on the sphere, where the circle is small, they are plain dots.
@@ -953,7 +984,7 @@ function RimTags({
   ink,
 }: {
   size: number;
-  items: readonly { tag: string; kind: PracticeKind; done: boolean }[];
+  items: readonly RimItem[];
   ink: string;
 }) {
   if (items.length === 0) return null;

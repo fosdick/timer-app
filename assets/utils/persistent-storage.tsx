@@ -50,6 +50,8 @@ type storageData = {
   downbeatByPattern?: Record<string, boolean>;
   /** Goals already celebrated this week, and the week (its Monday): GoalsReward.tsx. */
   goalsSeenMet?: { week: string; kinds: string[] } | string[];
+  /** Mini flows completed today, by flow id: the record is assets/data/mini-flows.ts. */
+  counts?: Record<string, number>;
 };
 const storeData = async (key: string, value: Partial<storageData>) => {
   try {

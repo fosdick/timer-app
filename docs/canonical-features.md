@@ -280,6 +280,9 @@ enforced) → `smoke test` (screen-level wiring test — the layer where losses 
   (VoiceOver: Move up / Move down). User, 2026-12-21: "it's nice to arrange them in the order
   i want to do them in. it's nice as a part of setting up the intention, building the flow in
   order." Ratified 2026-12-21: "yes ratify it".
+- **A mini flow's circle is also ticked by finishing that flow from the ring**, inside another
+  practice: once per completion, and not for a flow left early. Amended 2026-12-22, asked "Should
+  finishing a flow from the ring tick it in My Sadhana too?": "Yes, tick both".
 - Provenance: user, 2026-12-20: "the user sits down in the morning with the app and makes a bit
   of a list of what they would like to practice that day"; "it should be limited to existing
   'book marked' circles"; "checklist for v1, list stays until i change it." Ratified

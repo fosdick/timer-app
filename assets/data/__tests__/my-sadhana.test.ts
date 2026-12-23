@@ -91,6 +91,30 @@ describe("My Sadhana: the checklist (canon 19: the list stays, the ticks are tod
     expect(mySadhanaDone(["nadi", "hatha", "nadi"], two, TODAY)).toEqual([true, false, true]);
   });
 
+  describe("a mini flow's card", () => {
+    const flowOf = (id: string) => ({ gate: "gate", "gate-2": "gate", head: "headstand" })[id];
+    const during = (s: PracticeSession, counts: Record<string, number>) => ({ ...s, counts });
+    const done = (items: string[], ...s: PracticeSession[]) => mySadhanaDone(items, logOf(...s), TODAY, flowOf);
+
+    it("is ticked by completing the flow inside another practice, along with that practice", () => {
+      const hatha = during(session(TODAY, "hatha"), { holds: 40, "flow:gate": 1 });
+      expect(done(["hatha", "gate", "head"], hatha)).toEqual([true, true, false]);
+      expect(done(["gate"], during(session(TODAY), { "flow:gate": 1 }))).toEqual([true]);
+      expect(done(["gate"], during(session("2026-12-19"), { "flow:gate": 1 }))).toEqual([false]);
+    });
+
+    it("counts a flow finished from its own card once", () => {
+      const own = during(session(TODAY, "gate"), { "flow:gate": 1 });
+      expect(done(["gate", "gate"], own)).toEqual([true, false]);
+      expect(done(["gate", "gate"], own, during(session(TODAY), { "flow:gate": 1 }))).toEqual([true, true]);
+    });
+
+    it("ticks one item per completion, whichever card holds the flow", () => {
+      expect(done(["gate-2", "gate"], during(session(TODAY), { "flow:gate": 1 }))).toEqual([true, false]);
+      expect(done(["gate-2", "gate"], during(session(TODAY), { "flow:gate": 2 }))).toEqual([true, true]);
+    });
+  });
+
   it("next up is the first not done", () => {
     expect(mySadhanaNext([true, false, false])).toBe(1);
     expect(mySadhanaNext([true, true])).toBe(-1);

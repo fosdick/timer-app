@@ -21,8 +21,8 @@ Release app once, then per device boots it, pins a clean 9:41 status bar
 (`simctl status_bar override`), installs the build, runs the tour, and drops the PNGs in
 `screenshots/<device>/` (git-ignored). Edit the `DEVICES` array at the top of the script;
 the first two are the App Store-required sizes (largest iPhone + iPad). Reuse the last
-build with `BUILD=0 npm run screenshots`. The Yoga Paces shot taps the center pose icon
-via `testID: yoga-center-icon`.
+build with `BUILD=0 npm run screenshots`. The Yoga Paces shot opens the menu
+(`yoga-menu`), then its Pace row (`yoga-open-paces`).
 
 Next flows to add (incrementally): promo redeem clears the field (#5, the money path — needs an
 accessibility label on the header settings icon to be tappable), start/end chimes.
