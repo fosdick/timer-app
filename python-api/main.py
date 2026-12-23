@@ -189,33 +189,42 @@ def trace_with_opencv(
     """
     h, w = binary.shape
     total_area = h * w
-    contours, _ = cv2.findContours(binary, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    # RETR_CCOMP: outer outlines plus their holes. A pen line traces as a thin
+    # ring (outer edge + inner edge); emitting the holes in the same path with
+    # fill-rule="evenodd" keeps it a line instead of a solid blob.
+    contours, hierarchy = cv2.findContours(binary, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
 
-    paths = []
-    for contour in contours:
-        area = cv2.contourArea(contour)
-
-        # ── Size filters ──────────────────────────────────────────────────────
-        if area < min_area:
-            continue   # too small — noise / speck
-
-        if area > max_area_fraction * total_area:
-            continue   # too large — almost certainly the paper boundary rectangle
-
-        # Douglas-Peucker simplification
+    def subpath(contour):
         epsilon = simplify * cv2.arcLength(contour, closed=True) / 1000
         approx = cv2.approxPolyDP(contour, epsilon, closed=True)
-
         if len(approx) < 2:
-            continue
-
-        # Build SVG path data
+            return ""
         pts = approx.reshape(-1, 2)
-        d = f"M {pts[0][0]} {pts[0][1]}"
-        for pt in pts[1:]:
-            d += f" L {pt[0]} {pt[1]}"
-        d += " Z"
-        paths.append(f'  <path d="{d}" />')
+        return f"M {pts[0][0]} {pts[0][1]} " + " ".join(f"L {x} {y}" for x, y in pts[1:]) + " Z"
+
+    paths = []
+    if hierarchy is not None:
+        hier = hierarchy[0]
+        for i, contour in enumerate(contours):
+            if hier[i][3] != -1:
+                continue   # a hole: emitted with its parent below
+            area = cv2.contourArea(contour)
+
+            # ── Size filters ──────────────────────────────────────────────────
+            if area < min_area:
+                continue   # too small — noise / speck
+            if area > max_area_fraction * total_area:
+                continue   # too large — almost certainly the paper boundary rectangle
+
+            d = subpath(contour)
+            if not d:
+                continue
+            child = hier[i][2]
+            while child != -1:
+                if cv2.contourArea(contours[child]) >= min_area:
+                    d += " " + subpath(contours[child])
+                child = hier[child][0]
+            paths.append(f'  <path fill-rule="evenodd" d="{d}" />')
 
     path_block = "\n".join(paths)
     svg = (

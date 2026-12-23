@@ -1,6 +1,6 @@
 {
   "version": "1.2",
-  "lastUpdated": "2026-03-05T02:44:51.386Z",
+  "lastUpdated": "2026-12-21T22:49:51.667Z",
   "poses": {
     "downward-dog": {
       "poseId": "downward-dog",
@@ -1911,10 +1911,10 @@
           }
         }
       },
-      "status": "production-ready",
+      "status": "traced",
       "timestamps": {
         "created": "2026-03-04T22:17:16.891Z",
-        "updated": "2026-03-05T02:44:24.199Z"
+        "updated": "2026-12-21T22:48:28.196Z"
       },
       "metadata": {}
     },
@@ -2341,6 +2341,54 @@
       "timestamps": {
         "created": "2026-03-05T00:22:05.135Z",
         "updated": "2026-03-05T00:23:55.363Z"
+      },
+      "metadata": {}
+    },
+    "wide-leg-forward-fold": {
+      "poseId": "wide-leg-forward-fold",
+      "englishName": "Wide leg forward fold",
+      "sanskritName": "",
+      "difficulty": 1,
+      "categories": [],
+      "description": "",
+      "cues": [],
+      "contraindications": [],
+      "assets": {
+        "variants": {
+          "front": {
+            "variantId": "front",
+            "label": "Front View",
+            "viewType": "front",
+            "sketch": "poses/wide-leg-forward-fold/front/sketch.jpg",
+            "tracedSvg": "poses/wide-leg-forward-fold/front/traced.svg",
+            "productionSvg": "poses/wide-leg-forward-fold/front/production.svg",
+            "keypointsJson": "poses/wide-leg-forward-fold/front/keypoints.json",
+            "overlay": "poses/wide-leg-forward-fold/front/overlay.jpg",
+            "claudeAnalysis": null,
+            "status": "traced",
+            "isPrimary": true,
+            "metadata": {}
+          },
+          "hands-to-floor": {
+            "variantId": "hands-to-floor",
+            "label": "H View",
+            "viewType": "front",
+            "sketch": "poses/wide-leg-forward-fold/hands-to-floor/sketch.jpg",
+            "tracedSvg": "poses/wide-leg-forward-fold/hands-to-floor/traced.svg",
+            "productionSvg": "poses/wide-leg-forward-fold/hands-to-floor/production.svg",
+            "keypointsJson": "poses/wide-leg-forward-fold/hands-to-floor/keypoints.json",
+            "overlay": "poses/wide-leg-forward-fold/hands-to-floor/overlay.jpg",
+            "claudeAnalysis": null,
+            "status": "traced",
+            "isPrimary": false,
+            "metadata": {}
+          }
+        }
+      },
+      "status": "traced",
+      "timestamps": {
+        "created": "2026-12-21T22:47:19.604Z",
+        "updated": "2026-12-21T22:49:51.667Z"
       },
       "metadata": {}
     }

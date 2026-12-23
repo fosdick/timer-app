@@ -672,7 +672,7 @@ router.get(
     const variantId = param(req, "variantId");
     const filename = param(req, "filename");
 
-    const ALLOWED_FILES = ["sketch.jpg", "traced.svg", "production.svg", "keypoints.json", "overlay.jpg"];
+    const ALLOWED_FILES = ["sketch.jpg", "traced.svg", "production.svg", "keypoints.json", "overlay.jpg", "silhouette.svg", "line.svg", "figure.svg", "figure.json", "potrace.svg", "placement.json", "_body.png"];
 
     if (!ALLOWED_FILES.includes(filename)) {
       res.status(400).json({

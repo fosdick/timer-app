@@ -23,6 +23,8 @@ const TABS = [
   { id: "pose-library",  label: "Pose Library",   src: "/pages/pose-library.html" },
   { id: "flow-editor",   label: "Flow Editor",   src: "/pages/flow-editor.html"  },
   { id: "svg-tracer",    label: "SVG Tracer",     src: "/pages/svg-tracer.html"   },
+  { id: "pose-styles",   label: "Pose Styles",    src: "/pages/pose-styles.html"  },
+  { id: "pose-rig",      label: "Pose Rig",       src: "/pages/pose-rig.html"     },
   { id: "flow-editor-v2", label: "Flow Editor v2", src: "/pages/flow-editor-v2.html" },
 ] as const;
 

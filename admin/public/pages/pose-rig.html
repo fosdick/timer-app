@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pose Rig</title>
+  <script src="rig/rig.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #0f0f0f; color: #ccc; padding: 20px 24px; font-size: 0.85rem; }
+    h1 { font-size: 1.4rem; font-weight: 600; color: #fff; }
+    h2 { font-size: 0.95rem; color: #e0e0e0; margin-bottom: 8px; }
+    .sub { color: #888; margin: 4px 0 18px; max-width: 820px; line-height: 1.45; }
+    .layout { display: grid; grid-template-columns: 190px 560px 1fr; gap: 18px; align-items: start; }
+    .panel { background: #161616; border: 1px solid #242424; border-radius: 10px; padding: 12px; }
+    .kf { display: block; width: 100%; text-align: left; padding: 7px 9px; margin-bottom: 4px; border-radius: 6px;
+          background: #1c1c1c; border: 1px solid #262626; color: #ccc; cursor: pointer; font-size: 0.8rem; }
+    .kf.on { border-color: #CDDC39; color: #fff; }
+    .kf small { display: block; color: #666; font-size: 0.68rem; margin-top: 2px; }
+    #stage { width: 560px; height: 560px; background: #080B0c; border-radius: 10px; display: block; touch-action: none; }
+    #stage .joint { cursor: grab; }
+    .row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+    .row label { width: 92px; color: #999; font-size: 0.75rem; }
+    .row input[type=range] { flex: 1; }
+    .row .v { width: 40px; text-align: right; color: #ddd; font-variant-numeric: tabular-nums; font-size: 0.75rem; }
+    button { background: #1e1e1e; color: #ddd; border: 1px solid #333; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 0.78rem; }
+    button:hover { border-color: #CDDC39; }
+    button.primary { background: #CDDC39; color: #111; border-color: #CDDC39; font-weight: 600; }
+    .btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+    .note { color: #777; font-size: 0.72rem; line-height: 1.4; margin: 6px 0; }
+    .sizes { display: flex; gap: 12px; align-items: flex-end; background: #080B0c; border-radius: 8px; padding: 10px; margin-top: 8px; }
+    .sizes div { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #555; font-size: 0.65rem; }
+    #fitScore { color: #CDDC39; }
+    .flow { margin-top: 22px; }
+    .flow-grid { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+    #player { width: 300px; height: 300px; background: #080B0c; border-radius: 12px; display: block; }
+    table { border-collapse: collapse; font-size: 0.75rem; }
+    td, th { padding: 4px 8px; border-bottom: 1px solid #222; text-align: left; }
+    th { color: #777; font-weight: 500; }
+    td input, td select { background: #1a1a1a; color: #ddd; border: 1px solid #2c2c2c; border-radius: 4px; padding: 2px 4px; font-size: 0.75rem; }
+    td input[type=number] { width: 64px; }
+    tr.now td { background: #1f2410; }
+    .saved { color: #81C784; font-size: 0.75rem; margin-left: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Pose Rig</h1>
+  <p class="sub">
+    One code-drawn body for every pose: a small 3D skeleton seen through a camera.
+    Drag a red joint to move the bone above it; pull it in toward the joint it hangs from to turn the bone toward or
+    away from you, and <b>Flip depth</b> to switch which. Drag the pelvis to move the whole body. <b>Auto-fit</b> nudges each limb on its own until the rig covers the body in the sketch or video still. It can make an even pose lopsided; Undo puts it back.
+    Data: <code>svg-pipeline/rig/keyframes.json</code>, <code>flows.json</code>.
+  </p>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>Keyframes</h2>
+      <div id="kfList"></div>
+      <div class="btns">
+        <button id="dupKf">Duplicate</button>
+        <button id="delKf">Delete</button>
+      </div>
+      <p class="note">Duplicate to make an in-between from the current pose. Keyframes without a picture are in-betweens.</p>
+    </div>
+
+    <svg id="stage" viewBox="-8 -16 216 216"></svg>
+
+    <div class="panel">
+      <h2 id="kfTitle">—</h2>
+      <p class="note" id="kfNote"></p>
+      <div class="btns">
+        <button class="primary" id="save">Save</button>
+        <button id="autofit">Auto-fit</button>
+        <button id="undo">Undo</button>
+        <span class="saved" id="savedMsg"></span>
+      </div>
+      <p class="note">Fit: <span id="fitScore">—</span> (overlap of rig and body outline, 0–100)</p>
+
+      <div class="row"><label>Camera</label>
+        <button data-view="0,6">Front</button><button data-view="-40,10">Three-quarter</button><button data-view="-90,3">Side</button></div>
+      <div class="row"><label>Turn</label><input type="range" id="yaw" min="-180" max="180" step="1"><span class="v" id="yawV"></span></div>
+      <div class="row"><label>Height</label><input type="range" id="pitch" min="-10" max="35" step="1"><span class="v" id="pitchV"></span></div>
+      <div class="row"><label>Joint</label><span id="selJoint">none</span><button id="flip">Flip depth</button></div>
+      <div class="row"><label>Grounded</label><input type="checkbox" id="grounded"></div>
+      <div class="row"><label>Show rig</label><input type="range" id="rigOp" min="0" max="1" step="0.05" value="0.85"><span class="v" id="rigOpV"></span></div>
+      <div class="row"><label>Picture</label><input type="range" id="skOp" min="0" max="1" step="0.05" value="0.45"><span class="v" id="skOpV"></span></div>
+      <div class="row"><label>Picture scale</label><input type="range" id="ulScale" min="0.5" max="1.6" step="0.01"><span class="v" id="ulScaleV"></span></div>
+      <div class="row"><label>Picture x</label><input type="range" id="ulDx" min="-60" max="60" step="0.5"><span class="v" id="ulDxV"></span></div>
+      <div class="row"><label>Picture y</label><input type="range" id="ulDy" min="-60" max="60" step="0.5"><span class="v" id="ulDyV"></span></div>
+      <div class="row"><label>Colour</label><select id="color">
+        <option>#CDDC39</option><option>#7CB342</option><option>#689F38</option><option>#E8E8E8</option></select></div>
+
+      <h2 style="margin-top:14px">At phone size</h2>
+      <div class="sizes" id="sizes"></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <h2><span id="flowTitle">Flow</span> <select id="flowPick" style="margin-left:10px;font-size:0.78rem"></select></h2>
+    <p class="note" id="flowNote"></p>
+    <div class="flow-grid">
+      <div>
+        <svg id="player" viewBox="-8 -16 216 216"></svg>
+        <div class="btns">
+          <button class="primary" id="play">▶ Play</button>
+          <button id="stop">■ Stop</button>
+          <label style="display:flex;gap:6px;align-items:center;color:#999">speed
+            <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="2">2×</option></select></label>
+        </div>
+        <div class="row"><label>Scrub</label><input type="range" id="scrub" min="0" max="1000" value="0"></div>
+        <p class="note" id="nowLabel"></p>
+      </div>
+      <div>
+        <table id="steps"></table>
+        <div class="btns"><button id="addStep">Add step</button><button class="primary" id="saveFlow">Save flow</button><span class="saved" id="flowSaved"></span></div>
+        <p class="note">
+          <b>pins</b>: limb ends that stay planted during the move (ankle_a, ankle_b, wrist_a, wrist_b).
+          <b>anchor</b>: one joint held steady by moving the whole body (head for the headstand moves).
+        </p>
+      </div>
+    </div>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+let selected = null;
+let KF = {}, FLOWS = {}, cur = null, history = [], placements = {}, masks = {};
+let color = "#CDDC39";
+let FLOW_ID = "headstand-micro";
+
+const assetUrl = (sk, f) => `/api/poses/${sk.poseId}/variants/${sk.variantId}/assets/${f}`;
+
+async function load() {
+  KF = await fetch("/api/rig/keyframes").then(r => r.json());
+  FLOWS = await fetch("/api/rig/flows").then(r => r.json());
+  for (const [k, kf] of Object.entries(KF)) if (kf.sketch) {
+    placements[k] = await fetch(assetUrl(kf.sketch, "placement.json")).then(r => r.ok ? r.json() : null);
+  }
+  cur = Object.keys(KF)[0];
+  $("flowPick").innerHTML = Object.entries(FLOWS).map(([k, f]) => `<option value="${k}">${f.name || k}</option>`).join("");
+  $("flowPick").value = FLOW_ID;
+  $("flowPick").onchange = () => { playing = false; FLOW_ID = $("flowPick").value; drawSteps(); seek(0); };
+  drawList(); select(cur); drawSteps(); seek(0);
+}
+
+// ── keyframe list ──────────────────────────────────────────────────────────
+function drawList() {
+  $("kfList").innerHTML = Object.entries(KF).map(([k, kf]) =>
+    `<button class="kf ${k === cur ? "on" : ""}" data-k="${k}">${k}<small>${kf.video ? "video" : kf.sketch ? "sketch" : "in-between"}</small></button>`).join("");
+  document.querySelectorAll(".kf").forEach(b => b.onclick = () => select(b.dataset.k));
+}
+function select(k) {
+  cur = k; history = []; selected = null;
+  refresh();
+}
+function refresh() {
+  const k = cur;
+  const kf = KF[k];
+  $("kfTitle").textContent = k;
+  $("kfNote").textContent = kf.note || "";
+  $("grounded").checked = kf.grounded !== false;
+  const ul = kf.underlay || { scale: 1, dx: 0, dy: 0 };
+  $("ulScale").value = ul.scale; $("ulDx").value = ul.dx; $("ulDy").value = ul.dy;
+  for (const id of ["ulScale", "ulDx", "ulDy"]) $(id).disabled = !(kf.sketch || kf.video);
+  drawList(); draw(); score();
+}
+
+// ── stage ──────────────────────────────────────────────────────────────────
+// where the reference picture sits on the canvas: a sketch or a video still
+function placed(k) {
+  const kf = KF[k], pl = placements[k], ul = kf.underlay || { scale: 1, dx: 0, dy: 0 };
+  if (kf.video) {
+    const v = kf.video, s = v.scale * ul.scale;
+    return { image: `/api/rig/frame/${v.frame}.jpg`, mask: `/api/rig/frame/${v.frame}.png`, w: (v.w || 360) * s, h: (v.h || 640) * s,
+             x: 100 + v.dx + ul.dx - v.cx * s, y: Rig.FLOOR + v.dy + ul.dy - v.bottom * s };
+  }
+  if (!kf.sketch || !pl) return null;
+  const s = ul.scale / pl.px_per_unit;
+  return { image: assetUrl(kf.sketch, "sketch.jpg"), mask: assetUrl(kf.sketch, "_body.png"), invert: true, w: pl.width * s, h: pl.height * s,
+           x: Rig.CANVAS / 2 + ul.dx - pl.cx * s, y: Rig.FLOOR + ul.dy - pl.bottom * s };
+}
+function underlayFor(k, opacity) {
+  const r = placed(k);
+  return r ? `<image href="${r.image}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"
+           opacity="${opacity}" ${r.invert ? 'style="filter:invert(1)"' : ""}/>` : "";
+}
+function draw() {
+  const kf = KF[cur];
+  $("rigOpV").textContent = $("rigOp").value; $("skOpV").textContent = $("skOp").value;
+  $("ulScaleV").textContent = (+$("ulScale").value).toFixed(2);
+  $("ulDxV").textContent = $("ulDx").value; $("ulDyV").textContent = $("ulDy").value;
+  const v = Rig.viewOf(kf);
+  $("yaw").value = v.yaw; $("yawV").textContent = `${Math.round(v.yaw)}°`;
+  $("pitch").value = v.pitch; $("pitchV").textContent = `${Math.round(v.pitch)}°`;
+  $("selJoint").textContent = selected || "none"; $("flip").disabled = !selected || selected === "pelvis";
+  const svg = Rig.render(kf, { color, opacity: +$("rigOp").value, joints: true, selected, floor: true,
+                               underlay: underlayFor(cur, +$("skOp").value) });
+  $("stage").innerHTML = svg.replace(/^<svg[^>]*>|<\/svg>$/g, "");
+  $("sizes").innerHTML = [50, 100, 160].map(px =>
+    `<div>${Rig.render(kf, { color, size: px, fit: true })}${px}</div>`).join("");
+}
+
+// drag joints
+let dragging = null;
+function toCanvas(evt) {
+  const pt = $("stage").createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+  const p = pt.matrixTransform($("stage").getScreenCTM().inverse());
+  return [p.x, p.y];
+}
+$("stage").addEventListener("pointerdown", e => {
+  const j = e.target.closest?.(".joint");
+  if (!j) return;
+  dragging = selected = j.dataset.j; history.push(Rig.clone(KF[cur]));
+  $("stage").setPointerCapture(e.pointerId);
+});
+$("stage").addEventListener("pointermove", e => {
+  if (!dragging) return;
+  const kf = KF[cur];
+  const next = Rig.dragJoint(kf, dragging, toCanvas(e));
+  KF[cur] = next;
+  draw();
+});
+$("stage").addEventListener("pointerup", () => { if (dragging) { dragging = null; draw(); score(); } });
+
+// controls
+for (const id of ["rigOp", "skOp"]) $(id).oninput = draw;
+for (const id of ["ulScale", "ulDx", "ulDy"]) $(id).oninput = () => {
+  KF[cur].underlay = { scale: +$("ulScale").value, dx: +$("ulDx").value, dy: +$("ulDy").value };
+  draw(); scoreSoon();
+};
+function setView(view) { KF[cur].view = view; draw(); scoreSoon(); }
+for (const id of ["yaw", "pitch"]) $(id).oninput = () => setView({ yaw: +$("yaw").value, pitch: +$("pitch").value });
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+  const [yaw, pitch] = b.dataset.view.split(",").map(Number); setView({ yaw, pitch });
+});
+$("flip").onclick = () => { history.push(Rig.clone(KF[cur])); KF[cur] = Rig.flipDepth(KF[cur], selected); draw(); score(); };
+$("grounded").onchange = () => { KF[cur].grounded = $("grounded").checked; draw(); score(); };
+$("color").onchange = () => { color = $("color").value; draw(); };
+$("undo").onclick = () => { if (history.length) { KF[cur] = history.pop(); refresh(); } };
+$("save").onclick = async () => {
+  await fetch("/api/rig/keyframes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(KF) });
+  $("savedMsg").textContent = "saved"; setTimeout(() => $("savedMsg").textContent = "", 1800);
+};
+$("dupKf").onclick = () => {
+  let n = 1; while (KF[`${cur}-${n}`]) n++;
+  const k = `${cur}-${n}`;
+  const copy = Rig.clone(KF[cur]); delete copy.sketch; delete copy.video; delete copy.underlay; copy.note = `In-between, from ${cur}.`;
+  KF[k] = copy; select(k);
+};
+$("delKf").onclick = () => {
+  if (Object.keys(KF).length < 2 || !confirm(`Delete keyframe ${cur}? (Save to make it stick.)`)) return;
+  delete KF[cur]; select(Object.keys(KF)[0]);
+};
+
+// ── fit: overlap of rig raster and sketch body mask ───────────────────────
+const R = 120;                                   // raster size for scoring
+const cv = document.createElement("canvas"); cv.width = cv.height = R;
+const cx = cv.getContext("2d", { willReadFrequently: true });
+
+async function maskFor(k) {
+  const r = placed(k);
+  if (!r) return null;
+  const key = r.mask;
+  if (!masks[key]) masks[key] = await new Promise(res => {
+    const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
+    im.src = r.mask;
+  });
+  const im = masks[key]; if (!im) return null;
+  const [fx, fy, fw] = Rig.FRAME, k2 = R / fw;
+  cx.fillStyle = "#000"; cx.fillRect(0, 0, R, R);
+  cx.drawImage(im, (r.x - fx) * k2, (r.y - fy) * k2, r.w * k2, r.h * k2);
+  const d = cx.getImageData(0, 0, R, R).data, m = new Uint8Array(R * R);
+  for (let i = 0; i < m.length; i++) m[i] = d[i * 4] > 127 ? 1 : 0;
+  return m;
+}
+function rigRaster(pose) {
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#000"; cx.fillRect(0, 0, R, R);
+  const [fx, fy, fw] = Rig.FRAME, k2 = R / fw;
+  cx.setTransform(k2, 0, 0, k2, -fx * k2, -fy * k2);
+  cx.fillStyle = "#fff"; for (const p of Rig.parts(pose)) if (!p.prop) cx.fill(new Path2D(p.d));
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  const d = cx.getImageData(0, 0, R, R).data, m = new Uint8Array(R * R);
+  for (let i = 0; i < m.length; i++) m[i] = d[i * 4] > 127 ? 1 : 0;
+  return m;
+}
+function iou(a, b) {
+  let i = 0, u = 0;
+  for (let k = 0; k < a.length; k++) { i += a[k] & b[k]; u += a[k] | b[k]; }
+  return u ? i / u : 0;
+}
+async function score() {
+  const k = cur, m = await maskFor(k);
+  if (k !== cur) return;                         // switched pose while the picture loaded
+  $("fitScore").textContent = m ? Math.round(iou(m, rigRaster(KF[cur])) * 100) : "no picture";
+}
+let scoreT; function scoreSoon() { clearTimeout(scoreT); scoreT = setTimeout(score, 120); }
+
+$("autofit").onclick = async () => {
+  const k = cur, kf = KF[k];
+  if (!kf.sketch && !kf.video) return;
+  kf.underlay = kf.underlay || { scale: 1, dx: 0, dy: 0 };
+  history.push(Rig.clone(kf));
+  $("autofit").disabled = true; $("autofit").textContent = "Fitting…";
+  let best = Rig.clone(kf), mask = await maskFor(k), bestS = iou(mask, rigRaster(best));
+  const params = [...Rig.BONE_ORDER.map(b => ["turn", b]), ...Rig.BONE_ORDER.map(b => ["depth", b]), ["root", 0], ["ul", "scale"], ["ul", "dx"]];
+  const nudge = (p, [t, n], by) => {
+    if (t === "turn" || t === "depth") return { ...Rig.turn(p, n, by, t === "depth"), underlay: p.underlay };
+    if (t === "root") p.root[0] += by; else p.underlay[n] += by;
+    return p;
+  };
+  const stepFor = ([t, n], s) => t === "turn" || t === "depth" ? s : t === "root" ? s / 2 : n === "scale" ? s / 100 : s / 2;
+  for (const s of [6, 3, 1.5]) {
+    for (let pass = 0, improved = true; improved && pass < 4; pass++) {
+      improved = false;
+      for (const p of params) {
+        for (const sign of [1, -1]) {
+          let trial = Rig.clone(best);
+          trial.underlay = { ...(best.underlay || { scale: 1, dx: 0, dy: 0 }) };
+          trial = nudge(trial, p, sign * stepFor(p, s));
+          if (p[0] === "ul") { KF[k] = trial; mask = await maskFor(k); }
+          const sc = iou(mask, rigRaster(trial));
+          if (sc > bestS + 1e-4) { best = trial; bestS = sc; improved = true; }
+          else if (p[0] === "ul") { KF[k] = best; mask = await maskFor(k); }
+        }
+      }
+      KF[k] = best; draw(); $("fitScore").textContent = Math.round(bestS * 100);
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  KF[k] = best; if (cur === k) refresh();
+  $("autofit").disabled = false; $("autofit").textContent = "Auto-fit";
+};
+
+// ── flow player ────────────────────────────────────────────────────────────
+let timeline = [], total = 0, playing = false, t0 = 0, tStart = 0;
+function flow() { return FLOWS[FLOW_ID]; }
+function buildTimeline() {
+  const st = flow().steps; timeline = []; let t = 0;
+  st.forEach((s, i) => {
+    if (i > 0) { timeline.push({ type: "move", i, from: st[i - 1].key, to: s.key, t, d: s.move || 2000, pins: s.pins, anchor: s.anchor }); t += s.move || 2000; }
+    timeline.push({ type: "hold", i, key: s.key, t, d: s.hold || 1000 }); t += s.hold || 1000;
+  });
+  total = t;
+}
+function poseAt(ms) {
+  const seg = timeline.find(s => ms >= s.t && ms < s.t + s.d) || timeline[timeline.length - 1];
+  if (seg.type === "hold") return { pose: KF[seg.key], seg };
+  const u = Math.min(1, (ms - seg.t) / seg.d);
+  return { pose: Rig.blend(KF[seg.from], KF[seg.to], u, { pins: seg.pins, anchor: seg.anchor }), seg };
+}
+function seek(ms) {
+  buildTimeline();
+  const { pose, seg } = poseAt(Math.max(0, Math.min(total - 1, ms)));
+  // one camera for the whole flow, so the view never jumps mid-move
+  $("player").innerHTML = Rig.render(pose, { color, floor: true, view: Rig.viewOf(KF[flow().steps[0].key]) }).replace(/^<svg[^>]*>|<\/svg>$/g, "");
+  $("nowLabel").textContent = seg.type === "hold" ? `holding ${seg.key}` : `moving ${seg.from} → ${seg.to}`;
+  document.querySelectorAll("#steps tr[data-i]").forEach(r => r.classList.toggle("now", +r.dataset.i === seg.i));
+  $("scrub").value = Math.round((ms / total) * 1000);
+}
+function tick(now) {
+  if (!playing) return;
+  const ms = tStart + (now - t0) * +$("speed").value;
+  if (ms >= total) { seek(total - 1); playing = false; return; }
+  seek(ms); requestAnimationFrame(tick);
+}
+$("play").onclick = () => {
+  buildTimeline();
+  const at = (+$("scrub").value / 1000) * total;
+  tStart = at >= total - 10 ? 0 : at; t0 = performance.now(); playing = true; requestAnimationFrame(tick);
+};
+$("stop").onclick = () => { playing = false; };
+$("scrub").oninput = () => { playing = false; buildTimeline(); seek((+$("scrub").value / 1000) * total); };
+
+function drawSteps() {
+  const f = flow(); $("flowTitle").textContent = f.name; $("flowNote").textContent = f.note || "";
+  const keys = Object.keys(KF);
+  $("steps").innerHTML = `<tr><th>#</th><th>keyframe</th><th>move ms</th><th>hold ms</th><th>pins</th><th>anchor</th><th></th></tr>` +
+    f.steps.map((s, i) => `<tr data-i="${i}"><td>${i + 1}</td>
+      <td><select data-f="key">${keys.map(k => `<option ${k === s.key ? "selected" : ""}>${k}</option>`).join("")}</select></td>
+      <td>${i ? `<input type="number" data-f="move" value="${s.move || 2000}" step="100">` : ""}</td>
+      <td><input type="number" data-f="hold" value="${s.hold || 1000}" step="100"></td>
+      <td>${i ? `<input data-f="pins" value="${(s.pins || []).join(" ")}" style="width:140px">` : ""}</td>
+      <td>${i ? `<input data-f="anchor" value="${s.anchor || ""}" style="width:60px">` : ""}</td>
+      <td><button data-del="${i}">×</button></td></tr>`).join("");
+  $("steps").querySelectorAll("[data-f]").forEach(el => el.onchange = () => {
+    const i = +el.closest("tr").dataset.i, s = f.steps[i], fld = el.dataset.f;
+    if (fld === "pins") s.pins = el.value.split(/[\s,]+/).filter(Boolean);
+    else if (fld === "anchor") { if (el.value) s.anchor = el.value; else delete s.anchor; }
+    else if (fld === "key") s.key = el.value;
+    else s[fld] = +el.value;
+    seek(0);
+  });
+  $("steps").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { f.steps.splice(+b.dataset.del, 1); drawSteps(); seek(0); });
+}
+$("addStep").onclick = () => { flow().steps.push({ key: cur, move: 2000, hold: 1500 }); drawSteps(); };
+$("saveFlow").onclick = async () => {
+  await fetch("/api/rig/flows", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(FLOWS) });
+  $("flowSaved").textContent = "saved"; setTimeout(() => $("flowSaved").textContent = "", 1800);
+};
+
+load();
+</script>
+</body>
+</html>

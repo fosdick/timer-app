@@ -493,8 +493,8 @@
     <!-- Sketch photo -->
     <div>
       <div class="section-label">Sketch Photo</div>
-      <div class="drop-zone" id="drop-zone">
-        Drop image here or click to browse
+      <div class="drop-zone" id="drop-zone" tabindex="0">
+        Drop image here, click to browse, or paste (⌘V)
         <div class="filename" id="filename-display" style="display:none"></div>
         <div class="size-badge" id="size-badge" style="display:none"></div>
       </div>
@@ -964,9 +964,13 @@
   async function checkHealth() {
     const base = apiUrlInput.value.replace(/\/trace$/, '');
     try {
-      const res = await fetch(`${base}/health`);
+      // /api/trace/health reports the python-api (and its tracer) via the Node proxy;
+      // a direct python-api URL answers /health with the tracer at the top level.
+      let res = await fetch(`${base}/trace/health`);
+      if (!res.ok) res = await fetch(`${base}/health`);
       const data = await res.json();
-      const isPotrace = data.tracer === 'potrace';
+      const tracer = data.pythonApi ? data.pythonApi.tracer : data.tracer;
+      const isPotrace = tracer === 'potrace';
       tracerBadge.textContent = isPotrace ? '✓ potrace' : '⚠ opencv (fallback)';
       tracerBadge.className = 'tracer-badge' + (isPotrace ? ' potrace' : '');
       potraceParams.style.display = isPotrace ? '' : 'none';
@@ -995,6 +999,21 @@
     } else {
       setFile(f);
     }
+  });
+
+  // Paste an image from the clipboard (⌘V anywhere on the page, unless typing in a field)
+  document.addEventListener('paste', e => {
+    const t = e.target;
+    if (t !== dropZone && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    const item = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type.startsWith('image/'));
+    if (!item) return;
+    e.preventDefault();
+    const blob = item.getAsFile();
+    const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    setFile(new File([blob], `pasted-${stamp}.${ext}`, { type: blob.type }));
+    dropZone.classList.add('drag-over');
+    setTimeout(() => dropZone.classList.remove('drag-over'), 400);
   });
 
   async function setFile(file) {
@@ -1088,7 +1107,12 @@
         return;
       }
 
-      requestAnimationFrame(() => {
+      // Measure after layout. requestAnimationFrame can stall (background tab, iframe
+      // the browser isn't painting), so a timeout runs the same step if it doesn't fire.
+      let done = false;
+      const measure = () => {
+        if (done) return;
+        done = true;
         try {
           const bbox = svgEl.getBBox();
           if (bbox.width > 0 && bbox.height > 0) {
@@ -1107,7 +1131,9 @@
           document.body.removeChild(container);
           resolve(svgText);
         }
-      });
+      };
+      requestAnimationFrame(measure);
+      setTimeout(measure, 300);
     });
   }
 

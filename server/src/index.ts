@@ -11,6 +11,7 @@ import healthRouter from "./routes/health";
 import traceRouter from "./routes/trace";
 import claudeRouter from "./routes/claude";
 import posesRouter from "./routes/poses";
+import rigRouter from "./routes/rig";
 
 dotenv.config();
 
@@ -31,6 +32,7 @@ app.use("/api", flowsRouter);
 app.use("/api", traceRouter);
 app.use("/api", claudeRouter);
 app.use("/api", posesRouter);
+app.use("/api", rigRouter);
 
 // Serve static web build in production
 if (process.env.NODE_ENV === "production") {
