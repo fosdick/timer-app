@@ -11,7 +11,7 @@ Last updated: 2026-12-23 (closed: the full pigeon flow in the ring; mini flows c
 `dev-yoga-mini-flows` at 56be7ee, a Release build installed 2026-12-23 15:31. It holds everything
 in the stack below, plus the Yoga ring with three flows (headstand 7 min, gate 5 min, pigeon
 38 min) and the breath nudge (an undone flow's icon replaces the lotus for one breath after 24).
-The build didn't open on the phone because it was locked, so Jarvis opens it himself. DEV_TOOLS is
+The build didn't open on the phone because it was locked, so Jarvis has to open it. DEV_TOOLS is
 still on.
 
 ## Branch stack
@@ -76,6 +76,17 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
   Timings are Jarvis's: "most all should be 30sec", 2 min for pigeon, both foot holds, both elbow
   twists and sleeping pigeon, reaches 2 s, so 38 min. Next: Jarvis practises it on the phone; the
   step names and the 38 min may want tuning. The sounds of the flows haven't been heard on a phone.
+- **The lotus and the nudge, to try on the phone:** is one breath (12 s, 10 with ocean breath) long
+  enough to reach the phone? Is the icon alone, with no name, clear? Does the lotus stay with the
+  ocean breath by ear? Seen working on the simulator only, without the breath sound. The same
+  build fixes Stop between poses, which used to leave the timer stuck at 00:00.
+- **Canon nominees from the flows work, not yet put to Jarvis:** a flow drops into the practice
+  underway, which carries on after it; the ring's icons are for flows and paces live in the menu; a
+  running pace shows the breathing lotus, a touch brings the ring back; the nudge (24 breaths, one
+  breath long, only flows undone today, repeats).
+- **Stacks need another way in:** the code is kept; a next try must not mean hitting a moving circle.
+- **Simulator leftovers from testing:** circles "Gate", "Headstand" and the "Gate + Headstand" stack,
+  Gate twice in My Sadhana, and some short sessions in its history. The phone has none of these.
 - **SVG lab** (`../svg-pipeline/`, NOT in git; back it up some other way): `rig/keyframes.json`
   (47 poses), `rig/flows.json` (Pose Rig flow picker: headstand, gate, pigeon, pigeon-full),
   fitters `rig/fit-gate.js` / `rig/fit-pigeon.js`, video tools in `rig/video-tools/`. App outlines:
