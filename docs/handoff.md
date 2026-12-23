@@ -58,9 +58,9 @@ Further down the stack:
 | `dev-abhyasa` | Abhyasa circle + summary (canon 18); `npm run seed:dev` (simulator only, never bundled) |
 | `dev-my-sadhana` | My Sadhana circle: long-press a circle onto it to build the list; a checklist at the centre |
 | `dev-my-sadhana-reorder` | Drag a row's grip (≡) to set the list's order; VoiceOver Move up/down (canon 19 amended) |
-| `dev-session-transitions` | Yoga Finish button; live history/My Sadhana/Abhyasa; post-session transition (not pushed) |
-| `dev-today-circle` | Today circle on Sadhana: today's practice against the daily goals (not pushed) |
-| `dev-yoga-mini-flows` | Mini flows ring (headstand, gate, pigeon), paces in the menu, breath nudge, SVG lab pose rig (not pushed) |
+| `dev-session-transitions` | Yoga Finish button; live history/My Sadhana/Abhyasa; post-session transition |
+| `dev-today-circle` | Today circle on Sadhana: today's practice against the daily goals |
+| `dev-yoga-mini-flows` | Mini flows ring (headstand, gate, pigeon), paces in the menu, breath nudge, SVG lab pose rig |
 
 Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 `dev-goals-reward`): the App Store screenshot pipeline, one Meditation shot proven 2026-12-17.
@@ -95,7 +95,7 @@ Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 - **Builds on this Mac:** set `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8` and pass `--no-install` (pod install
   fails otherwise). Pass the phone by UDID (`xcrun xctrace list devices`), not by the name "iPhone".
   Run `scripts/fresh-bundle.sh` before a build, and `scripts/verify-bundle.sh <new string>` after it.
-- **Not pushed:** `dev-session-transitions`, `dev-today-circle`, `dev-yoga-mini-flows` (Jarvis's call).
+- **Pushed 2026-12-23:** `dev-session-transitions`, `dev-today-circle`, `dev-yoga-mini-flows`, with upstream tracking.
 - **This thread is closed:** session-log background fix, history delete, dev clear, My Sadhana
   reorder. Jarvis is practising on a cleared log; "pull the phone data" in a few days checks
   Yoga time against holds.
