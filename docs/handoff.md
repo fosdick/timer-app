@@ -4,14 +4,15 @@ The "mark it" file. **Read this first** at the start of a session; **rewrite it*
 one (see the ritual in `CLAUDE.md`). It holds what is perishable: branch state, what is on the
 phone, open threads. Lasting knowledge goes in the other docs; ideas go in [ideas/](ideas/).
 
-Last updated: 2026-12-21 (closed: My Sadhana reorder).
+Last updated: 2026-12-23 (closed: the full pigeon flow in the ring; mini flows committed).
 
 ## On Jarvis's phone
 
-The build from `dev-my-sadhana-reorder` (141ff6f), installed and opened 2026-12-21: everything
-in the stack below, ending with My Sadhana's drag-to-reorder (the ≡ grip on each row). DEV_TOOLS
-is on (the dev Clear history button). The reorder has not been tried on screen yet (the
-simulator's drifting sphere caught the taps); Jarvis tries it first on the phone.
+`dev-yoga-mini-flows` at 56be7ee, a Release build installed 2026-12-23 15:31. It holds everything
+in the stack below, plus the Yoga ring with three flows (headstand 7 min, gate 5 min, pigeon
+38 min) and the breath nudge (an undone flow's icon replaces the lotus for one breath after 24).
+The build didn't open on the phone because it was locked, so Jarvis opens it himself. DEV_TOOLS is
+still on.
 
 ## Branch stack
 
@@ -57,14 +58,33 @@ Further down the stack:
 | `dev-abhyasa` | Abhyasa circle + summary (canon 18); `npm run seed:dev` (simulator only, never bundled) |
 | `dev-my-sadhana` | My Sadhana circle: long-press a circle onto it to build the list; a checklist at the centre |
 | `dev-my-sadhana-reorder` | Drag a row's grip (≡) to set the list's order; VoiceOver Move up/down (canon 19 amended) |
+| `dev-session-transitions` | Yoga Finish button; live history/My Sadhana/Abhyasa; post-session transition (not pushed) |
+| `dev-today-circle` | Today circle on Sadhana: today's practice against the daily goals (not pushed) |
+| `dev-yoga-mini-flows` | Mini flows ring (headstand, gate, pigeon), paces in the menu, breath nudge, SVG lab pose rig (not pushed) |
 
 Side branches: `dev-screenshots` (pushed) and `dev-screenshot-test` (local, off
 `dev-goals-reward`): the App Store screenshot pipeline, one Meditation shot proven 2026-12-17.
 
 ## Open threads
 
-- **Next thread (Jarvis, 2026-12-21):** back to the SVG lab to build some yoga flows, so a few
-  different flows can go into My Sadhana. Start it as a new session.
+- **Mini flows (`dev-yoga-mini-flows`, committed 2026-12-23):** a ring of flow icons on the Yoga
+  tab (lotus = plain practice). Tapped mid-practice, a flow plays inside the same logged session and
+  ticks its circle in My Sadhana (canon 19, amended 2026-12-22). The bookmark saves the centred
+  flow as a circle (`flowId`). Stacks are built but off (`STACKS_ENABLED` false: "nearly
+  impossible" to hit a moving circle). While a pace runs, the ring gives way to the breathing lotus.
+  **Pigeon** (filmed 2026-12-23, IMG_1959): 37 steps. Blocks are drawn dimmer behind the body.
+  Timings are Jarvis's: "most all should be 30sec", 2 min for pigeon, both foot holds, both elbow
+  twists and sleeping pigeon, reaches 2 s, so 38 min. Next: Jarvis practises it on the phone; the
+  step names and the 38 min may want tuning. The sounds of the flows haven't been heard on a phone.
+- **SVG lab** (`../svg-pipeline/`, NOT in git; back it up some other way): `rig/keyframes.json`
+  (47 poses), `rig/flows.json` (Pose Rig flow picker: headstand, gate, pigeon, pigeon-full),
+  fitters `rig/fit-gate.js` / `rig/fit-pigeon.js`, video tools in `rig/video-tools/`. App outlines:
+  `rig/app-paths/run.sh [pose ...]` re-traces only the poses named into `assets/data/flow-pose-paths.ts`
+  (blocks go to `FLOW_POSE_PROPS`). The method is in [ideas/yoga-flows.md](ideas/yoga-flows.md).
+- **Builds on this Mac:** set `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8` and pass `--no-install` (pod install
+  fails otherwise). Pass the phone by UDID (`xcrun xctrace list devices`), not by the name "iPhone".
+  Run `scripts/fresh-bundle.sh` before a build, and `scripts/verify-bundle.sh <new string>` after it.
+- **Not pushed:** `dev-session-transitions`, `dev-today-circle`, `dev-yoga-mini-flows` (Jarvis's call).
 - **This thread is closed:** session-log background fix, history delete, dev clear, My Sadhana
   reorder. Jarvis is practising on a cleared log; "pull the phone data" in a few days checks
   Yoga time against holds.
